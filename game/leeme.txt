@@ -1,1 +1,1869 @@
-juego
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+
+<title>Santa Corre</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+    background:
+      radial-gradient(900px 500px at 85% -10%, rgba(255,107,74,.28), transparent 60%),
+      radial-gradient(800px 520px at -10% 110%, rgba(64,196,255,.20), transparent 60%),
+      #0e0f26;
+    color: #fff7ec;
+    height: 100dvh;
+    overflow: hidden;
+    padding: 12px 12px max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    overscroll-behavior: none;
+    touch-action: none;
+  }
+  .wrap {
+    max-width: 1020px; height: min(100%, 780px); margin: 0 auto;
+    display: flex; flex-direction: column;
+  }
+
+  /* ---------- HUD ---------- */
+  .hud {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 4px 2px 12px;
+  }
+  .hearts { display: flex; gap: 3px; font-size: 22px; line-height: 1; min-width: 84px; }
+  .hearts .lost { opacity: .22; filter: grayscale(1); }
+  .stat {
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.14);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-weight: 900; font-size: 15px;
+    display: inline-flex; align-items: center; gap: 7px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .stat .lbl { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #c9c6f2; }
+  .stat.score { background: linear-gradient(135deg, #ff6b4a, #ff9e4a); border-color: transparent; color: #fff; font-size: 18px; }
+  .stat.score .lbl { color: rgba(255,255,255,.85); }
+  .hud .spacer { flex: 1; }
+  /* ---------- Stage ---------- */
+  .stage {
+    position: relative;
+    flex: 1; min-height: 0;
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.12);
+    background: #2a1e5c;
+    touch-action: none;
+    cursor: pointer;
+  }
+  canvas {
+    position: absolute; inset: 0;
+    display: block; width: 100%; height: 100%;
+    transform: translateZ(0);
+  }
+  .levelbar {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 6px;
+    background: rgba(0,0,0,.30); z-index: 3; pointer-events: none;
+  }
+  .effects {
+    position: absolute; top: 10px; left: 10px; z-index: 4;
+    display: flex; flex-direction: column; gap: 6px; pointer-events: none;
+  }
+  .fx {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(12,10,38,.72); border: 1.5px solid rgba(255,255,255,.28);
+    border-radius: 999px; padding: 5px 12px 5px 9px;
+    font-size: 13px; font-weight: 900; color: #fff7ec; white-space: nowrap;
+  }
+  .fx[hidden] { display: none; }
+  .fx .bar { width: 64px; height: 7px; border-radius: 99px; background: rgba(255,255,255,.22); overflow: hidden; }
+  .fx .bar > div { height: 100%; width: 100%; border-radius: 99px; transform-origin: left center; }
+  .fx.energy { border-color: #ffd166; } .fx.energy .bar > div { background: #ffd166; }
+  .fx.giant  { border-color: #ff8fab; } .fx.giant  .bar > div { background: #ff8fab; }
+  .fx.shield { border-color: #8ce6ff; }
+  .fx .secs { font-variant-numeric: tabular-nums; min-width: 26px; text-align: right; }
+  .fx.ending { animation: fxblink .45s steps(2) infinite; }
+  @keyframes fxblink { 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { .fx.ending { animation: none; } }
+  .levelbar > div {
+    height: 100%; width: 100%;
+    background: linear-gradient(90deg, #ffd166, #ff6b4a);
+    transform: scaleX(0); transform-origin: left center;
+  }
+  .fx.secret { border-color: #c39bff; } .fx.secret .bar > div { background: #c39bff; }
+  .fx.chaser { border-color: #7dffb0; } .fx.chaser .bar > div { background: linear-gradient(90deg,#ff5a5a,#ffd166,#7dffb0); }
+  .fx.golden { border-color: #ffb703; color: #ffe27a; } .fx.golden .bar > div { background: linear-gradient(90deg,#ffe27a,#ffb703); }
+  .fx.flight { border-color: #8ce6ff; color: #d9f6ff; } .fx.flight .bar > div { background: linear-gradient(90deg,#8ce6ff,#c39bff); }
+  .fx.ufo { border-color: #7dffb0; color: #d9ffe6; } .fx.ufo .bar > div { background: linear-gradient(90deg,#7dffb0,#38b6e3); }
+  .world-chip {
+    position: absolute; top: 10px; right: 10px; z-index: 4; pointer-events: none;
+    background: rgba(12,10,38,.72); border: 1.5px solid rgba(255,209,102,.75);
+    border-radius: 999px; padding: 6px 13px;
+    font-size: 13.5px; font-weight: 900; color: #fff7ec; white-space: nowrap;
+  }
+  .world-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px;
+    margin: 2px auto 14px; max-width: 520px;
+  }
+  .world-card {
+    font: inherit; color: #fff7ec; cursor: pointer;
+    background: rgba(255,255,255,.12); border: 1.5px solid rgba(255,255,255,.22);
+    border-radius: 15px; padding: 8px 3px 7px; text-align: center;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  }
+  .world-card:active { background: rgba(255,209,102,.35); border-color: #ffd166; transform: scale(.96); }
+  .world-card b { display: block; font-size: 22px; line-height: 1.15; }
+  .world-card span { display: block; font-size: 12px; font-weight: 900; line-height: 1.15; }
+  .world-card small { display: block; font-size: 10px; font-weight: 800; color: #ffd166; letter-spacing: .04em; text-transform: uppercase; }
+  .secret-tip { color: #e3ccff !important; font-weight: 900 !important; }
+  .touch-hint {
+    position: absolute; left: 0; right: 0; bottom: 14px; z-index: 4;
+    display: flex; gap: 6px 22px; justify-content: center; flex-wrap: wrap;
+    padding: 0 14px; pointer-events: none; text-align: center;
+    font-weight: 900; font-size: clamp(14px, 3.6vw, 18px); color: #fff7ec;
+    text-shadow: 0 2px 10px rgba(8,6,30,.9), 0 1px 3px rgba(8,6,30,.9);
+    transition: opacity .45s ease;
+  }
+  .touch-hint.hide { opacity: 0; }
+
+  /* ---------- Overlays ---------- */
+  .overlay {
+    position: absolute; inset: 0; z-index: 5;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(10,9,34,.58);
+    padding: 16px;
+    text-align: center;
+  }
+  .overlay[hidden] { display: none; }
+  .panel { max-width: 520px; width: 100%; animation: pop .35s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes pop { from { transform: scale(.88); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
+  .panel h1, .panel h2 {
+    font-family: "Baloo 2", "Nunito", sans-serif;
+    margin: 0 0 6px; line-height: 1.02; font-weight: 800;
+    font-size: clamp(34px, 7vw, 56px);
+    text-shadow: 0 4px 0 rgba(0,0,0,.25);
+  }
+  .panel h1 .accent { color: #ffd166; }
+  .panel p { margin: 0 auto 16px; color: #e8e4ff; font-weight: 700; font-size: clamp(14px, 2.6vw, 17px); max-width: 440px; }
+  .how {
+    display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 18px;
+  }
+  .how span {
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18);
+    border-radius: 999px; padding: 7px 13px; font-size: 13px; font-weight: 800;
+  }
+  .tap-hint {
+    font-family: "Baloo 2", "Nunito", sans-serif;
+    font-size: clamp(21px, 5vw, 28px); font-weight: 800; color: #ffd166;
+    margin: 4px 0 0; text-shadow: 0 3px 0 rgba(0,0,0,.28);
+    animation: tapPulse 1.15s ease-in-out infinite;
+  }
+  @keyframes tapPulse { 50% { transform: scale(1.07); opacity: .82; } }
+  @media (prefers-reduced-motion: reduce) { .tap-hint { animation: none; } }
+  .results {
+    display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 6px 0 20px;
+  }
+  .results .r {
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18);
+    border-radius: 16px; padding: 10px 18px; min-width: 104px;
+  }
+  .results .r b { display: block; font-size: 26px; font-family: "Baloo 2", sans-serif; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .results .r small { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #c9c6f2; }
+  .record { color: #ffd166; font-weight: 900; margin: -6px 0 14px; font-size: 16px; }
+
+
+  /* ---------- Skins de Santa (100 monedas cada una) ---------- */
+  .skin-shop {
+    margin: 14px auto 4px; max-width: 560px; width: 100%;
+    background: rgba(255,255,255,.08); border: 1.5px solid rgba(255,209,102,.45);
+    border-radius: 18px; padding: 12px 12px 10px;
+  }
+  .skin-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-family: "Baloo 2", "Nunito", sans-serif; font-size: 19px; font-weight: 800; color: #ffd166;
+  }
+  .skin-bank {
+    background: linear-gradient(135deg, #ffe27a, #ffb703); color: #4a2c00;
+    border-radius: 999px; padding: 3px 13px; font-size: 16px; font-variant-numeric: tabular-nums;
+  }
+  .skin-msg { margin: 4px 0 10px !important; font-size: 13px !important; color: #e8e4ff !important; }
+  .skin-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  .skin-card {
+    font: inherit; color: #fff7ec; cursor: pointer; text-align: center;
+    background: rgba(255,255,255,.10); border: 1.5px solid rgba(255,255,255,.22);
+    border-radius: 15px; padding: 9px 3px 8px; touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .skin-card:active { transform: scale(.96); }
+  .skin-card.equipped { border-color: #ffd166; background: rgba(255,209,102,.22); box-shadow: 0 0 0 1.5px #ffd166 inset; }
+  .skin-card.can-buy { border-color: #7dffb0; animation: skinPulse 1.2s ease-in-out infinite; }
+  @keyframes skinPulse { 50% { background: rgba(125,255,176,.20); } }
+  @media (prefers-reduced-motion: reduce) { .skin-card.can-buy { animation: none; } }
+  .skin-swatch {
+    display: flex; align-items: center; justify-content: center;
+    width: 46px; height: 46px; margin: 0 auto 5px; border-radius: 50%;
+    font-size: 27px; line-height: 1; border: 2.5px solid rgba(255,255,255,.75);
+    box-shadow: 0 4px 12px rgba(0,0,0,.35);
+  }
+  .skin-card.locked .skin-swatch { filter: saturate(.45) brightness(.82); }
+  .skin-name { display: block; font-size: 13px; font-weight: 900; line-height: 1.15; }
+  .skin-card small { display: block; font-size: 11px; font-weight: 800; color: #ffd166; margin-top: 2px; line-height: 1.2; }
+  .skin-card.equipped small { color: #aef2c0; }
+  .revive-used-note {
+    color: #ffb3c2 !important; font-weight: 900 !important; font-size: 15px !important;
+    margin: 2px auto 12px !important; line-height: 1.4;
+  }
+  .revive-used-note[hidden] { display: none; }
+  .season-line { font-size: 13px !important; color: #c9c6f2 !important; margin-bottom: 12px !important; }
+  .menu-actions {
+    display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;
+    margin: 12px auto 2px; max-width: 560px; width: 100%;
+  }
+  .btn-menu-action {
+    flex: 1 1 200px; max-width: 280px;
+    font: inherit; font-family: "Baloo 2", "Nunito", sans-serif;
+    font-size: 17px; font-weight: 800; line-height: 1.15; color: #fff7ec;
+    background: rgba(255,255,255,.14); border: 1.5px solid rgba(255,255,255,.35);
+    border-radius: 16px; padding: 11px 12px; cursor: pointer; touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn-menu-action small { display: block; font-family: "Nunito", sans-serif; font-size: 11.5px; font-weight: 800; color: #c9c6f2; margin-top: 2px; }
+  .btn-menu-action:active { transform: scale(.97); }
+  .btn-skins { background: linear-gradient(135deg, rgba(255,209,102,.35), rgba(255,107,74,.35)); border-color: #ffd166; }
+  .btn-accept {
+    font: inherit; font-family: "Baloo 2", "Nunito", sans-serif;
+    font-size: 20px; font-weight: 800; color: #fff; cursor: pointer;
+    background: linear-gradient(135deg, #2e9e62, #38b6e3);
+    border: 2px solid rgba(255,255,255,.5); border-radius: 999px;
+    padding: 13px 26px; width: min(100%, 360px); margin-top: 16px;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  .btn-accept:active { transform: scale(.97); }
+  #skinsOverlay { z-index: 6; background: rgba(10,9,34,.88); }
+  @media (max-width: 560px) {
+    .skin-shop { padding: 10px 9px 8px; margin-top: 10px; }
+    .skin-head { font-size: 17px; }
+    .skin-swatch { width: 40px; height: 40px; font-size: 23px; }
+    .skin-name { font-size: 11.5px; }
+    .skin-card small { font-size: 10px; }
+  }
+
+  /* ---------- Videos con recompensa (único formato de anuncio) ----------
+     Sin banner y sin anuncios forzados: solo videos que el jugador elige
+     ver para revivir, ganar vidas extras o activar el Santa Dorado. */
+  .reward-row {
+    display: flex; gap: 8px; justify-content: center; flex-wrap: wrap;
+    margin: 12px auto 4px; max-width: 560px; width: 100%;
+  }
+  .btn-reward {
+    flex: 1 1 190px; max-width: 280px;
+    font: inherit; font-family: "Baloo 2", "Nunito", sans-serif;
+    font-size: 16.5px; font-weight: 800; line-height: 1.15;
+    cursor: pointer; touch-action: manipulation;
+    border-radius: 16px; padding: 10px 12px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn-reward small {
+    display: block; font-family: "Nunito", sans-serif;
+    font-size: 11.5px; font-weight: 800; margin-top: 2px; opacity: .92;
+  }
+  .btn-reward.life {
+    color: #fff; background: linear-gradient(135deg, #ff4d7e, #ff6b4a);
+    border: 2px solid rgba(255,255,255,.5);
+    box-shadow: 0 8px 22px rgba(255,77,126,.40);
+  }
+  .btn-reward.gold {
+    color: #4a2c00; background: linear-gradient(135deg, #ffe27a, #ffb703);
+    border: 2px solid #fff3c4;
+    box-shadow: 0 8px 22px rgba(255,183,3,.40);
+  }
+  .btn-reward:disabled { opacity: .55; cursor: default; filter: saturate(.55); box-shadow: none; }
+  .btn-reward:active:not(:disabled) { transform: scale(.97); }
+  .ad-actions .reward-row { margin: 0; width: min(100%, 360px); }
+  .ad-actions .btn-reward { flex: 1 1 140px; }
+  .ad-note { font-size: 12px !important; color: #c9c6f2 !important; margin: 10px auto 0 !important; }
+  .ad-actions { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 2px 0 12px; }
+  .btn-revive, .btn-again {
+    font: inherit; cursor: pointer; touch-action: manipulation;
+    border-radius: 999px; width: min(100%, 360px);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn-revive {
+    font-family: "Baloo 2", "Nunito", sans-serif;
+    font-size: clamp(19px, 4.6vw, 23px); font-weight: 800; color: #fff;
+    background: linear-gradient(135deg, #ff4d7e, #ff6b4a);
+    border: 2px solid rgba(255,255,255,.55);
+    padding: 13px 20px;
+    box-shadow: 0 10px 26px rgba(255,77,126,.45);
+  }
+  .btn-revive small { display: block; font-family: "Nunito", sans-serif; font-size: 12.5px; font-weight: 800; opacity: .92; }
+  .btn-revive[hidden] { display: none; }
+  .btn-again {
+    font-size: 16px; font-weight: 900; color: #fff7ec;
+    background: rgba(255,255,255,.14); border: 1.5px solid rgba(255,255,255,.35);
+    padding: 11px 20px;
+  }
+  .btn-revive:active, .btn-again:active { transform: scale(.97); }
+  @media (prefers-reduced-motion: reduce) { .btn-revive { animation: none; } }
+
+  .ad-overlay {
+    position: absolute; inset: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(5,4,20,.95); padding: 18px; text-align: center;
+  }
+  .ad-overlay[hidden] { display: none; }
+  .ad-card { width: min(100%, 440px); }
+  .ad-kind {
+    display: inline-block; font-size: 11px; font-weight: 900; letter-spacing: .12em;
+    text-transform: uppercase; color: #0e0f26; background: #ffd166;
+    border-radius: 999px; padding: 5px 12px; margin-bottom: 14px;
+  }
+  .ad-creative {
+    border: 1.5px dashed rgba(255,209,102,.70); border-radius: 20px;
+    background: linear-gradient(150deg, rgba(255,107,74,.35), rgba(64,196,255,.25)), rgba(255,255,255,.06);
+    padding: 26px 18px 22px; margin-bottom: 16px;
+  }
+  .ad-creative .big { font-size: 58px; line-height: 1.1; display: block; }
+  .ad-creative h3 {
+    font-family: "Baloo 2", "Nunito", sans-serif;
+    margin: 6px 0 4px; font-size: clamp(26px, 6vw, 36px); line-height: 1.05;
+  }
+  .ad-creative p { margin: 0; color: #e8e4ff; font-weight: 700; font-size: 14.5px; }
+  .ad-progress { height: 9px; border-radius: 99px; background: rgba(255,255,255,.18); overflow: hidden; margin-bottom: 12px; }
+  .ad-progress > div { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, #ffd166, #ff6b4a); }
+  .ad-count { font-weight: 900; color: #c9c6f2; font-size: 14px; margin: 0 0 14px; font-variant-numeric: tabular-nums; }
+  .ad-close {
+    font: inherit; font-family: "Baloo 2", "Nunito", sans-serif;
+    font-size: 19px; font-weight: 800; color: #fff; cursor: pointer;
+    background: linear-gradient(135deg, #2e9e62, #38b6e3);
+    border: 2px solid rgba(255,255,255,.5); border-radius: 999px;
+    padding: 12px 26px; width: min(100%, 360px); touch-action: manipulation;
+  }
+  .ad-close:disabled { opacity: .38; cursor: default; filter: grayscale(.6); }
+  .ad-close:active:not(:disabled) { transform: scale(.97); }
+
+  .overlay { overflow-y: auto; }
+  .panel { margin: auto; }
+  @media (max-width: 560px) {
+    body { padding: 10px 10px max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    .hud { gap: 7px; padding-bottom: 10px; flex-wrap: nowrap; }
+    .hearts { min-width: 0; font-size: 16px; gap: 1px; }
+    .stat { padding: 5px 9px; font-size: 13px; }
+    .stat.score { font-size: 15px; }
+    .stat .lbl { display: none; }
+    .stat.dist-stat { display: none; }
+    .overlay { padding: 12px; }
+    .panel h1, .panel h2 { font-size: 31px; margin-bottom: 4px; }
+    .world-grid { gap: 5px; margin-bottom: 10px; }
+    .world-card { padding: 6px 2px 5px; border-radius: 12px; }
+    .world-card b { font-size: 18px; }
+    .world-card span { font-size: 10.5px; }
+    .world-card small { font-size: 8.5px; }
+    .world-chip { font-size: 12px; padding: 5px 10px; }
+    .panel p { margin-bottom: 10px; font-size: 13.5px; line-height: 1.35; }
+    .how { margin-bottom: 10px; gap: 6px; }
+    .how span { font-size: 12px; padding: 5px 10px; }
+    .results { gap: 8px; margin-bottom: 14px; }
+    .results .r { min-width: 80px; padding: 8px 12px; }
+    .results .r b { font-size: 22px; }
+    .btn-reward { font-size: 15px; padding: 9px 8px; flex-basis: 140px; }
+    .ad-creative { padding: 20px 14px 18px; }
+    .ad-creative .big { font-size: 46px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hud" aria-label="Marcador">
+    <div class="hearts" id="hearts" aria-label="Vidas"></div>
+    <div class="stat score"><span class="lbl">Puntos</span><span id="score">0</span></div>
+    <div class="stat" title="Monedas para desbloquear skins"><span aria-hidden="true">🪙</span><span id="coins">0</span></div>
+    <div class="stat"><span class="lbl">Nivel</span><span id="level">1</span></div>
+    <div class="stat dist-stat"><span class="lbl">Distancia</span><span id="dist">0 m</span></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="game" aria-label="Juego de persecución por mundos: el personaje cambia en fechas especiales (Santa en Navidad perseguido por el Grinch, hombre calabaza en Halloween perseguido por un fantasma y un niño animado el resto del año perseguido por un monstruo amigable): carrera, vuelo, nado, saltos en la Luna y trineo en el aire esquivando obstáculos. Toca para saltar y mantén presionado abajo para agacharte; solo mientras vuelas, mantén el dedo en la pantalla y muévelo hacia arriba o hacia abajo para darle dirección sin saltitos, al final de cada nivel camina hacia la casa y métete en la chimenea para cambiar de nivel; hay una partida corta de tutorial para aprender, salta dentro de los portales brillantes para rutas secretas, recoge monedas para alejar a tu perseguidor y desbloquea skins con 100 monedas cada una. A los 10 segundos de recorrido ganas el vuelo (Santa con trineo, hombre calabaza con capa o niño con alas plegables) y se vuelve a ganar con más recorrido o puntos; si vuelas hasta la parte de arriba de la pantalla entras al nivel secreto en una nave extraterrestre disparando a naves enemigas y esquivando sus ataques."></canvas>
+    <div class="effects" aria-hidden="true">
+      <div class="fx giant" id="fxGiant" hidden><span>⭐ ¡GIGANTE!</span><span class="bar"><div id="fxGiantBar"></div></span><span class="secs" id="fxGiantSecs">8s</span></div>
+      <div class="fx golden" id="fxGolden" hidden><span id="fxGoldenLabel">👑 ¡SANTA DORADO!</span><span class="bar"><div id="fxGoldenBar"></div></span><span class="secs" id="fxGoldenSecs">15s</span></div>
+      <div class="fx energy" id="fxEnergy" hidden><span>⚡ Energía ×2</span><span class="bar"><div id="fxEnergyBar"></div></span><span class="secs" id="fxEnergySecs">7s</span></div>
+      <div class="fx shield" id="fxShield" hidden><span>🛡️ Escudo activo</span></div>
+      <div class="fx chaser" id="fxChase" hidden><span id="fxChaseLabel">💚 ¡El Grinch te persigue!</span><span class="bar"><div id="fxChaseBar"></div></span></div>
+      <div class="fx flight" id="fxFlight" hidden><span id="fxFlightLabel">🪽 Vuelo en 10s</span><span class="bar"><div id="fxFlightBar"></div></span><span class="secs" id="fxFlightSecs">10s</span></div>
+      <div class="fx ufo" id="fxUfo" hidden><span id="fxUfoLabel">🛸 ¡Nave extraterrestre!</span><span class="bar"><div id="fxUfoBar"></div></span><span class="secs" id="fxUfoSecs">25s</span></div>
+      <div class="fx secret" id="fxSecret" hidden><span>🌀 ¡Secreta!</span><span class="bar"><div id="fxSecretBar"></div></span><span class="secs" id="fxSecretSecs">20s</span></div>
+    </div>
+    <div class="world-chip" id="worldChip" aria-hidden="true">❄️ Bosque Nevado</div>
+    <div class="levelbar" aria-hidden="true"><div id="levelFill"></div></div>
+    <div class="touch-hint hide" id="touchHint" aria-hidden="true">
+      <span id="hint1">👆 Toca para saltar</span>
+      <span id="hint2">👇 Mantén abajo para agacharte</span>
+    </div>
+
+    <!-- Menú inicial -->
+    <div class="overlay" id="menuOverlay">
+      <div class="panel" style="max-width:640px">
+        <h1 id="menuTitle">¡Corre, Santa,<br><span class="accent">por los mundos!</span></h1>
+        <p>9 niveles con juegos distintos: carrera, vuelo, nado, Luna y <b>¡trineo en el aire!</b></p>
+        <p class="season-line"><span id="flightLine">🛷 A los 10 s de recorrido ganas el vuelo: Santa con trineo · Al volar mantén el dedo y muévelo ↑↓</span><br><span class="secret-tip">🛸 Vuela hasta arriba de la pantalla: ¡nivel secreto en nave extraterrestre disparando a naves enemigas!</span><br><span id="seasonChip">🎄 Navidad: Santa perseguido por el Grinch</span><br><span id="chaseChip">💚 Recoge monedas para alejar al Grinch</span> · 🌀 Portal brillante = ruta secreta</p>
+        <p class="record" id="tutorialNote" hidden>✅ ¡Tutorial completado! Ya sabes jugar: elige un mundo.</p>
+        <div class="world-grid" aria-label="Elige un mundo para empezar">
+          <button type="button" class="world-card" data-world="0"><b>❄️</b><span>Bosque</span><small>Carrera</small></button>
+          <button type="button" class="world-card" data-world="1"><b>🌵</b><span>Desierto</span><small>Carrera</small></button>
+          <button type="button" class="world-card" data-world="2"><b>☁️</b><span>Cielo</span><small>Vuelo</small></button>
+          <button type="button" class="world-card" data-world="3"><b>🌃</b><span>Ciudad</span><small>Carrera</small></button>
+          <button type="button" class="world-card" data-world="4"><b>🌋</b><span>Volcán</span><small>Carrera</small></button>
+          <button type="button" class="world-card" data-world="5"><b>🚀</b><span>Espacio</span><small>Vuelo</small></button>
+          <button type="button" class="world-card" data-world="6"><b>🐠</b><span>Mar</span><small>Nado</small></button>
+          <button type="button" class="world-card" data-world="7"><b>🌙</b><span>Luna</span><small>Saltos</small></button>
+          <button type="button" class="world-card" data-world="8"><b>🛷</b><span>Trineo</span><small>En el aire</small></button>
+        </div>
+        <p class="tap-hint">👆 Toca un mundo para empezar ahí</p>
+        <div class="menu-actions">
+          <button type="button" class="btn-menu-action ui-btn" id="tutorialBtn">🎓 Tutorial<small>Una partida corta para aprender a jugar</small></button>
+          <button type="button" class="btn-menu-action btn-skins ui-btn" id="menuSkinsBtn">👕 Skins<small>100 monedas cada una · Tienes 🪙 <span class="skins-btn-bank">0</span></small></button>
+        </div>
+        <div class="reward-row" aria-label="Beneficios con video">
+          <button type="button" class="btn-reward life" id="menuLifeBtn" data-reward="life" data-context="menu">▶ Video: +1 vida extra 💛<small>Empieza tu partida con una vida más</small></button>
+          <button type="button" class="btn-reward gold" id="menuGoldenBtn" data-reward="golden" data-context="menu">▶ Video: Personaje Dorado 👑<small>Invencible, rompe todo y puntos ×2 · 15 s</small></button>
+        </div>
+        <p class="ad-note">📺 Revivir con video: solo 1 vez por partida para no perder tu avance · También vidas extras y el personaje dorado · Modo prueba</p>
+      </div>
+    </div>
+
+    <!-- Pausa -->
+    <div class="overlay" id="pauseOverlay" hidden>
+      <div class="panel">
+        <h2>Pausa ⏸</h2>
+        <p id="pauseText">Tómate un respiro. Santa te espera.<br>¿Quieres una ayuda antes de seguir?</p>
+        <div class="reward-row" aria-label="Beneficios con video">
+          <button type="button" class="btn-reward life" id="pauseLifeBtn" data-reward="life" data-context="pause">▶ Video: +1 vida extra ❤️<small>Una vida más para esta partida</small></button>
+          <button type="button" class="btn-reward gold" id="pauseGoldenBtn" data-reward="golden" data-context="pause">▶ Video: Personaje Dorado 👑<small>Invencible, rompe todo y puntos ×2 · 15 s</small></button>
+        </div>
+        <p class="tap-hint">👆 Toca fuera para seguir</p>
+        <button type="button" class="btn-again ui-btn" id="menuBtn" style="margin-top:12px">🏠 Salir al menú</button>
+      </div>
+    </div>
+
+    <!-- Fin del juego -->
+    <div class="overlay" id="overOverlay" hidden>
+      <div class="panel">
+        <h2 id="overTitle">¡Ay! Fin de la carrera</h2>
+        <p class="record" id="recordLine" hidden>🏆 ¡Nuevo récord de la sesión!</p>
+        <div class="results">
+          <div class="r"><b id="finalScore">0</b><small>Puntos</small></div>
+          <div class="r"><b id="finalDist">0 m</b><small>Distancia</small></div>
+          <div class="r"><b id="finalCoins">0</b><small>Monedas</small></div>
+          <div class="r"><b id="finalLevel">1</b><small>Nivel</small></div>
+          <div class="r"><b id="finalSecrets">0</b><small>Rutas secretas</small></div>
+        </div>
+        <p id="bestLine" style="margin-bottom:10px"></p>
+        <div class="ad-actions">
+          <button type="button" class="btn-revive" id="reviveBtn">▶ Reproducir anuncio para continuar<small>Solo 1 vez · Conservas tu avance ❤️ + escudo 🛡️ · Si pierdes otra vez, reinicias</small></button>
+          <p class="revive-used-note" id="reviveUsedNote" hidden>📺 Ya usaste tu anuncio para continuar en esta partida.<br>Toca «Reiniciar partida» para empezar de nuevo.</p>
+          <button type="button" class="btn-again" id="againBtn">↻ Reiniciar partida</button>
+          <button type="button" class="btn-again btn-skins ui-btn" id="overSkinsBtn">👕 Skins · 100 monedas 🪙<small style="display:block;font-size:12px;color:#ffd166">Tienes 🪙 <span class="skins-btn-bank">0</span> · Elige la de tu gusto</small></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pantalla de skins: se abre con el botón Skins y Aceptar regresa -->
+    <div class="overlay" id="skinsOverlay" hidden>
+      <div class="panel" style="max-width:600px">
+        <h2>👕 Elige tu skin</h2>
+        <p>Cada skin vale <b>100 monedas</b>. Toca la de tu gusto para desbloquearla y ponérsela a tu personaje.</p>
+        <div class="skin-shop" aria-label="Skins del personaje, 100 monedas cada una">
+          <div class="skin-head"><span class="skin-title">👕 Skins del personaje</span><span class="skin-bank">🪙 0</span></div>
+          <p class="skin-msg">Cada skin vale 100 monedas. Toca una para desbloquearla y ponérsela a tu personaje.</p>
+          <div class="skin-grid"></div>
+        </div>
+        <button type="button" class="btn-accept ui-btn" id="skinAcceptBtn">✅ Aceptar</button>
+      </div>
+    </div>
+
+    <!-- Video con recompensa (modo prueba hasta conectar AdMob) -->
+    <div class="ad-overlay" id="adOverlay" hidden role="dialog" aria-label="Anuncio de prueba">
+      <div class="ad-card">
+        <span class="ad-kind" id="adKind">Anuncio de prueba</span>
+        <div class="ad-creative">
+          <span class="big" id="adIcon" aria-hidden="true">🎅</span>
+          <h3 id="adTitle">Tu anuncio aquí</h3>
+          <p id="adSub">Aquí irá el anuncio real de AdMob cuando conectes tus códigos.</p>
+        </div>
+        <div class="ad-progress" aria-hidden="true"><div id="adProgressFill"></div></div>
+        <p class="ad-count" id="adCount">Espera 5 s…</p>
+        <button type="button" class="ad-close" id="adCloseBtn" disabled>✕ Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var canvas = document.getElementById("game");
+  var ctx = canvas.getContext("2d");
+  var stage = document.getElementById("stage");
+
+  var el = {
+    hearts: document.getElementById("hearts"),
+    score: document.getElementById("score"),
+    coins: document.getElementById("coins"),
+    level: document.getElementById("level"),
+    dist: document.getElementById("dist"),
+    levelFill: document.getElementById("levelFill"),
+    menu: document.getElementById("menuOverlay"),
+    pause: document.getElementById("pauseOverlay"),
+    over: document.getElementById("overOverlay"),
+    overTitle: document.getElementById("overTitle"),
+    recordLine: document.getElementById("recordLine"),
+    bestLine: document.getElementById("bestLine"),
+    finalScore: document.getElementById("finalScore"),
+    finalDist: document.getElementById("finalDist"),
+    finalCoins: document.getElementById("finalCoins"),
+    finalLevel: document.getElementById("finalLevel"),
+    fxGiant: document.getElementById("fxGiant"), fxGiantBar: document.getElementById("fxGiantBar"), fxGiantSecs: document.getElementById("fxGiantSecs"),
+    fxEnergy: document.getElementById("fxEnergy"), fxEnergyBar: document.getElementById("fxEnergyBar"), fxEnergySecs: document.getElementById("fxEnergySecs"),
+    fxShield: document.getElementById("fxShield"),
+    fxGolden: document.getElementById("fxGolden"), fxGoldenBar: document.getElementById("fxGoldenBar"), fxGoldenSecs: document.getElementById("fxGoldenSecs"),
+    fxGoldenLabel: document.getElementById("fxGoldenLabel"),
+    fxChase: document.getElementById("fxChase"), fxChaseBar: document.getElementById("fxChaseBar"), fxChaseLabel: document.getElementById("fxChaseLabel"),
+    menuTitle: document.getElementById("menuTitle"), seasonChip: document.getElementById("seasonChip"),
+    chaseChip: document.getElementById("chaseChip"), pauseText: document.getElementById("pauseText"),
+    fxSecret: document.getElementById("fxSecret"), fxSecretBar: document.getElementById("fxSecretBar"), fxSecretSecs: document.getElementById("fxSecretSecs"),
+    fxFlight: document.getElementById("fxFlight"), fxFlightBar: document.getElementById("fxFlightBar"), fxFlightSecs: document.getElementById("fxFlightSecs"), fxFlightLabel: document.getElementById("fxFlightLabel"),
+    fxUfo: document.getElementById("fxUfo"), fxUfoBar: document.getElementById("fxUfoBar"), fxUfoSecs: document.getElementById("fxUfoSecs"), fxUfoLabel: document.getElementById("fxUfoLabel"),
+    flightLine: document.getElementById("flightLine"),
+    worldChip: document.getElementById("worldChip"),
+    hint1: document.getElementById("hint1"), hint2: document.getElementById("hint2"),
+    finalSecrets: document.getElementById("finalSecrets"),
+    touchHint: document.getElementById("touchHint"),
+    reviveBtn: document.getElementById("reviveBtn"),
+    skins: document.getElementById("skinsOverlay"),
+    tutorialBtn: document.getElementById("tutorialBtn"),
+    tutorialNote: document.getElementById("tutorialNote"),
+    reviveUsedNote: document.getElementById("reviveUsedNote"),
+    againBtn: document.getElementById("againBtn"),
+    adOverlay: document.getElementById("adOverlay"),
+    adKind: document.getElementById("adKind"),
+    adIcon: document.getElementById("adIcon"),
+    adTitle: document.getElementById("adTitle"),
+    adSub: document.getElementById("adSub"),
+    adCount: document.getElementById("adCount"),
+    adProgressFill: document.getElementById("adProgressFill"),
+    adCloseBtn: document.getElementById("adCloseBtn")
+  };
+
+  /* ---------------- Tamaño ---------------- */
+  var W = 900, H = 500, DPR = 1, canvasSized = false;
+  var skyGrad = null, skyGradKey = "", sunGlow = null, sunGlowKey = "";
+  function resize() {
+    var w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h || (canvasSized && w === W && h === H)) return;
+    // DPR con tope: en el celular se ve nítido sin cargar de más la pantalla.
+    DPR = Math.min(w < 700 ? 1.5 : 2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(w * DPR);
+    canvas.height = Math.round(h * DPR);
+    W = w; H = h; canvasSized = true;
+    skyGradKey = ""; sunGlowKey = "";
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  function unit() { return Math.max(0.58, Math.min(1.05, W / 880)); }
+  // Personaje más centrado: así el perseguidor (Grinch) se ve detrás en el celular
+  function playerHomeX() { return Math.round(W * 0.36); }
+  function groundY() { return H - Math.max(56, H * 0.15); }
+
+  /* ---------------- Sonido (sintetizado) ---------------- */
+  var audioCtx = null;
+  function ensureAudio() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+  function tone(freq, dur, type, vol, slideTo, delay) {
+    if (!audioCtx) return;
+    var t = audioCtx.currentTime + (delay || 0);
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine";
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur);
+    g.gain.setValueAtTime(vol || 0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  var sfx = {
+    jump:  function () { tone(420, 0.16, "square", 0.05, 880); },
+    jump2: function () { tone(620, 0.16, "square", 0.05, 1240); },
+    coin:  function () { tone(1180, 0.09, "sine", 0.10); tone(1760, 0.16, "sine", 0.10, null, 0.07); },
+    hit:   function () { tone(200, 0.28, "sawtooth", 0.14, 60); },
+    shieldBreak: function () { tone(900, 0.2, "triangle", 0.12, 300); },
+    power: function () { tone(660, 0.12, "triangle", 0.11); tone(880, 0.12, "triangle", 0.11, null, 0.1); tone(1320, 0.2, "triangle", 0.11, null, 0.2); },
+    level: function () { tone(523, 0.13, "triangle", 0.12); tone(659, 0.13, "triangle", 0.12, null, 0.11); tone(784, 0.13, "triangle", 0.12, null, 0.22); tone(1046, 0.26, "triangle", 0.13, null, 0.33); },
+    over:  function () { tone(392, 0.25, "triangle", 0.13); tone(330, 0.25, "triangle", 0.13, null, 0.24); tone(262, 0.5, "triangle", 0.13, null, 0.48); },
+    near:  function () { tone(980, 0.08, "sine", 0.06, 1400); },
+    energy: function () { tone(880, 0.1, "square", 0.05, 1760); tone(1320, 0.14, "square", 0.05, 2640, 0.09); },
+    giant: function () { tone(140, 0.55, "sawtooth", 0.10, 520); tone(70, 0.6, "triangle", 0.16, 180, 0.05); tone(1046, 0.3, "triangle", 0.11, null, 0.42); },
+    smash: function () { tone(160, 0.22, "sawtooth", 0.13, 45); tone(90, 0.3, "triangle", 0.15, 40, 0.02); },
+    flap:  function () { tone(520, 0.12, "sine", 0.07, 920); },
+    splash: function () { tone(340, 0.16, "sine", 0.08, 640); tone(720, 0.12, "sine", 0.05, 980, 0.06); },
+    portal: function () { tone(740, 0.3, "sine", 0.07, 1480); tone(1108, 0.34, "sine", 0.06, 2216, 0.12); },
+    warp:  function () { tone(220, 0.55, "sawtooth", 0.06, 1760); tone(440, 0.5, "triangle", 0.10, 2640, 0.08); tone(1568, 0.4, "sine", 0.10, 3136, 0.34); },
+    bells: function () { tone(2093, 0.14, "sine", 0.045); tone(2637, 0.16, "sine", 0.04, null, 0.07); tone(3136, 0.2, "sine", 0.035, null, 0.14); },
+    chimney: function () { tone(880, 0.4, "sine", 0.08, 220); tone(1320, 0.3, "triangle", 0.07, 330, 0.16); tone(523, 0.35, "triangle", 0.1, null, 0.42); },
+    buy:   function () { tone(1180, 0.1, "sine", 0.1); tone(1568, 0.12, "sine", 0.1, null, 0.09); tone(2093, 0.22, "sine", 0.11, null, 0.19); },
+    laser: function () { tone(1568, 0.14, "square", 0.045, 392); },
+    enemyShot: function () { tone(880, 0.16, "sawtooth", 0.035, 220); },
+    explosion: function () { tone(220, 0.35, "sawtooth", 0.12, 40); tone(110, 0.45, "triangle", 0.16, 35, 0.03); },
+    wings: function () { tone(784, 0.14, "triangle", 0.11); tone(1046, 0.14, "triangle", 0.11, null, 0.1); tone(1568, 0.28, "triangle", 0.12, null, 0.2); },
+    chase: function () { tone(392, 0.16, "sawtooth", 0.05, 330); tone(392, 0.16, "sawtooth", 0.05, 311, 0.17); tone(466, 0.3, "sawtooth", 0.055, 233, 0.34); }
+  };
+
+  /* ---------------- Anuncios: SOLO videos con recompensa ----------------
+     Sin banner y sin anuncios forzados al perder. El único formato es el
+     video recompensado que el jugador elige ver para:
+       · revivir al perder (1 vez por partida)
+       · obtener +1 vida extra
+       · activar el Santa Dorado (invencible, rompe todo, puntos x2, 15 s)
+     CUANDO TENGAS TU ADMOB: pega aquí tu código de bloque de anuncios
+     recompensados (se ve como ca-app-pub-XXXXXXXXXXXXXXXX/NNNNNNNNNN) y pon
+     enabled: true. En el APK ese código se conecta con el plugin de AdMob
+     en showRewardedAd() de abajo. Mientras tanto todo funciona en MODO
+     PRUEBA con videos simulados, sin generar ingresos todavía. */
+  var ADS = {
+    enabled: false,          // true cuando pegues tu código real
+    testMode: true,          // videos simulados de prueba
+    rewardedUnitId: "",      // ← tu único código: video recompensado
+    revivePerRun: 1,         // revivir con video: 1 vez por partida
+    rewardedSeconds: 5       // duración del video de prueba
+  };
+  var reviveUsed = false;    // ya revivió en esta partida
+  var pendingExtraLives = 0; // vidas extras ganadas con video para la siguiente partida (máx. 2)
+  var pendingGolden = false; // Santa Dorado ganado con video para la siguiente partida
+  var adTimer = null, adOnDone = null, adRewardNow = "";
+
+  var REWARD_AD = {
+    revive: { icon: "❤️", title: "¡Revivir a Santa!",
+              sub: "Video de prueba. Con AdMob aquí irá el video real y al terminar revives.",
+              close: "🎁 Reclamar y revivir" },
+    life:   { icon: "💛", title: "¡+1 vida extra!",
+              sub: "Video de prueba. Con AdMob aquí irá el video real y al terminar ganas tu vida extra.",
+              close: "🎁 Reclamar vida extra" },
+    golden: { icon: "👑", title: "¡Santa Dorado!",
+              sub: "Video de prueba. Con AdMob aquí irá el video real y al terminar serás invencible 15 segundos, romperás todo y ganarás puntos x2.",
+              close: "👑 Reclamar Santa Dorado" }
+  };
+  function showSimulatedAd(reward, onDone) {
+    adRewardNow = reward;
+    adOnDone = onDone;
+    var seconds = ADS.rewardedSeconds;
+    var info = REWARD_AD[reward] || REWARD_AD.revive;
+    if (reward === "revive") info = { icon: SEASON.charIcon, title: "¡Revivir a " + SEASON.charName + "!",
+      sub: info.sub, close: info.close };
+    if (reward === "golden") info = { icon: "👑", title: "¡" + SEASON.goldenName + "!",
+      sub: info.sub, close: "👑 Reclamar " + SEASON.goldenName };
+    el.adKind.textContent = "📺 Video recompensado · Prueba";
+    el.adIcon.textContent = info.icon;
+    el.adTitle.textContent = info.title;
+    el.adSub.textContent = info.sub;
+    el.adCloseBtn.textContent = info.close;
+    el.adOverlay.hidden = false;
+    el.adCloseBtn.disabled = true;
+    var started = performance.now();
+    function tick() {
+      var elapsed = (performance.now() - started) / 1000;
+      var left = Math.max(0, seconds - elapsed);
+      el.adProgressFill.style.width = Math.min(100, elapsed / seconds * 100) + "%";
+      if (left > 0) {
+        el.adCount.textContent = "Tu recompensa en " + Math.ceil(left) + " s…";
+      } else {
+        clearInterval(adTimer); adTimer = null;
+        el.adCount.textContent = "✅ ¡Recompensa lista!";
+        el.adCloseBtn.disabled = false;
+        sfx.power();
+      }
+    }
+    tick();
+    clearInterval(adTimer);
+    adTimer = setInterval(tick, 100);
+  }
+  function closeSimulatedAd() {
+    if (el.adCloseBtn.disabled) return;
+    clearInterval(adTimer); adTimer = null;
+    el.adOverlay.hidden = true;
+    el.adCloseBtn.blur();
+    var done = adOnDone;
+    adOnDone = null; adRewardNow = "";
+    if (done) done();
+  }
+  function showRewardedAd(reward, onReward) {
+    // TODO AdMob (APK): si ADS.enabled y hay plugin nativo, mostrar el video
+    // real con ADS.rewardedUnitId y llamar onReward() solo si lo ve completo.
+    showSimulatedAd(reward, onReward);
+  }
+  el.adCloseBtn.addEventListener("click", closeSimulatedAd);
+
+
+  /* ---------------- Skins de Santa: 100 monedas cada una ----------------
+     Las monedas recogidas se guardan en el banco (arriba, 🪙) y se gastan
+     aquí. Al desbloquear una skin se le pone a Santa de inmediato. */
+  var SKIN_PRICE = 100;
+  var SKINS = [
+    { id: "clasico", name: "Clásico",      icon: "🎅", price: 0,
+      coat: "#d62828", arm: "#e03131", dark: "#a4161a", legDark: "#b51f24",
+      hat: "#e03131", hatDark: "#c81e1e", trim: "#fff8ee",
+      swatch: "linear-gradient(135deg,#e03131,#a4161a)" },
+    { id: "hielo",   name: "Azul Hielo",   icon: "❄️", price: SKIN_PRICE,
+      coat: "#1c7ed6", arm: "#339af0", dark: "#1864ab", legDark: "#1971c2",
+      hat: "#339af0", hatDark: "#1971c2", trim: "#e7f5ff",
+      swatch: "linear-gradient(135deg,#4dabf7,#1864ab)" },
+    { id: "duende",  name: "Verde Duende", icon: "🍀", price: SKIN_PRICE,
+      coat: "#2b8a3e", arm: "#37b24d", dark: "#1e6b2e", legDark: "#237032",
+      hat: "#37b24d", hatDark: "#2b8a3e", trim: "#fff3bf",
+      swatch: "linear-gradient(135deg,#51cf66,#1e6b2e)" },
+    { id: "mago",    name: "Morado Mago",  icon: "🔮", price: SKIN_PRICE,
+      coat: "#7048e8", arm: "#845ef7", dark: "#5f3dc4", legDark: "#6741d9",
+      hat: "#845ef7", hatDark: "#6741d9", trim: "#ffe066",
+      swatch: "linear-gradient(135deg,#9775fa,#5f3dc4)" },
+    { id: "dulce",   name: "Rosa Dulce",   icon: "🍭", price: SKIN_PRICE,
+      coat: "#e64980", arm: "#f06595", dark: "#c2255c", legDark: "#d6336c",
+      hat: "#f06595", hatDark: "#d6336c", trim: "#fff0f6",
+      swatch: "linear-gradient(135deg,#faa2c1,#c2255c)" },
+    { id: "ninja",   name: "Negro Ninja",  icon: "🥷", price: SKIN_PRICE,
+      coat: "#343a40", arm: "#495057", dark: "#212529", legDark: "#2b3035",
+      hat: "#212529", hatDark: "#121416", trim: "#ffd166",
+      swatch: "linear-gradient(135deg,#868e96,#212529)" }
+  ];
+  var bankCoins = 0;                       // monedas guardadas para skins
+  var unlockedSkins = { clasico: true };
+  var equippedSkin = "clasico";
+  var skinMsg = "Cada skin vale 100 monedas. Toca una para desbloquearla y ponérsela a tu personaje.";
+  function currentSkin() {
+    for (var i = 0; i < SKINS.length; i++) if (SKINS[i].id === equippedSkin) return SKINS[i];
+    return SKINS[0];
+  }
+  function renderSkinShops() {
+    var banks = document.querySelectorAll(".skin-bank");
+    for (var b = 0; b < banks.length; b++) banks[b].textContent = "🪙 " + bankCoins;
+    var msgs = document.querySelectorAll(".skin-msg");
+    for (var m = 0; m < msgs.length; m++) msgs[m].textContent = skinMsg;
+    var html = "";
+    for (var i = 0; i < SKINS.length; i++) {
+      var sk = SKINS[i];
+      var unlocked = !!unlockedSkins[sk.id];
+      var equipped = equippedSkin === sk.id;
+      var canBuy = !unlocked && bankCoins >= sk.price;
+      var status = equipped ? "✅ Puesta"
+        : unlocked ? "Toca para poner"
+        : canBuy ? "🔓 ¡Desbloquear! " + sk.price + " 🪙"
+        : "🔒 " + sk.price + " 🪙";
+      html += '<button type="button" class="skin-card' + (equipped ? " equipped" : "") +
+        (unlocked ? "" : " locked") + (canBuy ? " can-buy" : "") + '" data-skin="' + sk.id + '">' +
+        '<span class="skin-swatch" style="background:' + sk.swatch + '">' + (sk.id === "clasico" ? SEASON.charIcon : sk.icon) + '</span>' +
+        '<span class="skin-name">' + sk.name + '</span><small>' + status + '</small></button>';
+    }
+    var grids = document.querySelectorAll(".skin-grid");
+    for (var g = 0; g < grids.length; g++) grids[g].innerHTML = html;
+    var btnBanks = document.querySelectorAll(".skins-btn-bank");
+    for (var bb = 0; bb < btnBanks.length; bb++) btnBanks[bb].textContent = bankCoins;
+  }
+  function buyOrEquipSkin(id) {
+    var sk = null;
+    for (var i = 0; i < SKINS.length; i++) if (SKINS[i].id === id) sk = SKINS[i];
+    if (!sk || equippedSkin === id) return;
+    ensureAudio();
+    if (unlockedSkins[id]) {
+      equippedSkin = id;
+      skinMsg = "👕 Skin puesta: " + sk.name + ". ¡A jugar!";
+      sfx.power();
+    } else if (bankCoins >= sk.price) {
+      bankCoins -= sk.price;
+      unlockedSkins[id] = true;
+      equippedSkin = id;
+      skinMsg = "🎉 ¡Skin " + sk.name + " desbloqueada por " + sk.price + " monedas y puesta!";
+      sfx.buy();
+      updateHud();
+    } else {
+      skinMsg = "🪙 Te faltan " + (sk.price - bankCoins) + " monedas para la skin " + sk.name +
+        " (vale " + sk.price + "). ¡Sigue recogiendo monedas!";
+      sfx.hit();
+    }
+    renderSkinShops();
+  }
+  document.addEventListener("click", function (e) {
+    var card = e.target && e.target.closest ? e.target.closest(".skin-card") : null;
+    if (!card) return;
+    card.blur();
+    buyOrEquipSkin(card.getAttribute("data-skin"));
+  });
+  /* Pantalla aparte de skins: Aceptar regresa a la pantalla anterior */
+  var skinsReturn = "menu";
+  function openSkins(from) {
+    skinsReturn = from;
+    ensureAudio();
+    renderSkinShops();
+    el.menu.hidden = true; el.over.hidden = true;
+    el.skins.hidden = false;
+  }
+  function closeSkins() {
+    el.skins.hidden = true;
+    if (skinsReturn === "over" && state === "over") {
+      el.over.hidden = false; overShownAt = performance.now();
+    } else {
+      el.menu.hidden = false;
+    }
+  }
+  document.getElementById("menuSkinsBtn").addEventListener("click", function () { this.blur(); openSkins("menu"); });
+  document.getElementById("overSkinsBtn").addEventListener("click", function () { this.blur(); openSkins("over"); });
+  document.getElementById("skinAcceptBtn").addEventListener("click", function () { this.blur(); closeSkins(); });
+
+
+  /* ---------------- Personaje según la fecha especial ----------------
+     Solo en fechas especiales cambia el diseño del personaje:
+       🎄 Navidad (dic–6 ene): Santa Claus, perseguido por el Grinch
+       🎃 Halloween (oct): hombre cabeza de calabaza, perseguido por un fantasma
+       💀 Día de Muertos (1–2 nov): catrín, perseguido por un fantasma
+       💘 San Valentín · 🐰 Pascua · 🍀 San Patricio · 🇲🇽 Independencia
+     Los meses sin festividad reconocida: un niño animado, perseguido por
+     un monstruo amigable. */
+  function easterSunday(y) {
+    var a = y % 19, b = Math.floor(y / 100), c = y % 100;
+    var d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25);
+    var g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+    var i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7;
+    var m = Math.floor((a + 11 * h + 22 * l) / 451);
+    var month = Math.floor((h + l - 7 * m + 114) / 31);
+    var day = ((h + l - 7 * m + 114) % 31) + 1;
+    return new Date(y, month - 1, day);
+  }
+  function makeSeason(id, char, charName, charIcon, goldenName, event, chaser, chaserName, chaserIcon, skinTitle) {
+    return { id: id, char: char, charName: charName, charIcon: charIcon, goldenName: goldenName,
+             event: event, chaser: chaser, chaserName: chaserName, chaserIcon: chaserIcon,
+             skinTitle: skinTitle,
+             menuLine: event + ": " + charName + " perseguido por " + chaserName,
+             chaseLabel: chaserIcon + " ¡" + chaserName.charAt(0).toUpperCase() + chaserName.slice(1) + " te persigue!" };
+  }
+  function seasonForDate(now) {
+    var m = now.getMonth() + 1, d = now.getDate(), y = now.getFullYear();
+    var today = new Date(y, m - 1, d);
+    var easterDiff = Math.round((today - easterSunday(y)) / 86400000);
+    if (m === 12 || (m === 1 && d <= 6))
+      return makeSeason("navidad", "santa", "Santa", "🎅", "Santa Dorado", "🎄 Navidad",
+        "grinch", "el Grinch", "💚", "Skins de Santa");
+    if (m === 10)
+      return makeSeason("halloween", "pumpkin", "Hombre Calabaza", "🎃", "Calabaza Dorada", "🎃 Halloween",
+        "ghost", "el fantasma", "👻", "Skins del Hombre Calabaza");
+    if (m === 11 && d <= 2)
+      return makeSeason("muertos", "skeleton", "Catrín", "💀", "Catrín Dorado", "💀 Día de Muertos",
+        "ghost", "el fantasma", "👻", "Skins del Catrín");
+    if (m === 2 && d >= 7 && d <= 14)
+      return makeSeason("valentin", "cupid", "Cupido", "💘", "Cupido Dorado", "💘 San Valentín",
+        "monster", "el monstruo amigable", "👾", "Skins de Cupido");
+    if (easterDiff >= -6 && easterDiff <= 1)
+      return makeSeason("pascua", "bunny", "Conejo de Pascua", "🐰", "Conejo Dorado", "🐰 Pascua",
+        "monster", "el monstruo amigable", "👾", "Skins del Conejo");
+    if (m === 3 && d >= 14 && d <= 17)
+      return makeSeason("patricio", "leprechaun", "Duende", "🍀", "Duende Dorado", "🍀 San Patricio",
+        "monster", "el monstruo amigable", "👾", "Skins del Duende");
+    if (m === 9 && d >= 10 && d <= 16)
+      return makeSeason("independencia", "charro", "Charro", "🇲🇽", "Charro Dorado", "🇲🇽 Independencia",
+        "monster", "el monstruo amigable", "👾", "Skins del Charro");
+    var kid = makeSeason("normal", "kid", "Niño", "🧒", "Niño Dorado", "🧒 Sin festividad",
+      "monster", "el monstruo amigable", "👾", "Skins del Niño");
+    kid.menuLine = "🧒 Sin festividad: niño animado perseguido por un monstruo amigable";
+    return kid;
+  }
+  var SEASON = seasonForDate(new Date());
+  function applySeasonTexts() {
+    el.menuTitle.innerHTML = "¡Corre, " + SEASON.charName + ',<br><span class="accent">por los mundos!</span>';
+    el.seasonChip.textContent = SEASON.menuLine;
+    el.flightLine.textContent = flightIcon() + " A los 10 s de recorrido ganas el vuelo: " + flightName() +
+      " · Al volar mantén el dedo y muévelo ↑↓ · Se vuelve a ganar con más recorrido o 400 puntos";
+    el.chaseChip.textContent = SEASON.chaserIcon + " Recoge monedas para alejar " +
+      (SEASON.chaser === "grinch" ? "al Grinch" : SEASON.chaser === "ghost" ? "al fantasma" : "al monstruo amigable");
+    el.fxGoldenLabel.textContent = "👑 ¡" + SEASON.goldenName.toUpperCase() + "!";
+    el.fxChaseLabel.textContent = SEASON.chaseLabel;
+    el.pauseText.innerHTML = "Tómate un respiro. " + SEASON.charName + " te espera.<br>¿Quieres una ayuda antes de seguir?";
+    var titles = document.querySelectorAll(".skin-title");
+    for (var i = 0; i < titles.length; i++) titles[i].textContent = "👕 " + SEASON.skinTitle;
+  }
+
+  /* ---------------- Estado ---------------- */
+  var DIFFS = {
+    normal: { speed: 370, accel: 34, lives: 3, gap: 1.0 }
+  };
+  var diffKey = "normal";
+
+  /* ---------------- Mundos, tipos de juego y rutas secretas ----------------
+     mode: run = carrera de saltos · fly = mantener el dedo y moverlo ↑↓
+           swim = tocar para nadar · moon = carrera con gravedad baja */
+  function PAL(top, mid, bot, sun, far, near, ground, groundTop, stars) {
+    return { top: top, mid: mid, bot: bot, sun: sun, far: far, near: near, ground: ground, groundTop: groundTop, stars: stars };
+  }
+  var WORLDS = [
+    { id: "bosque",  name: "Bosque Nevado",   short: "Bosque",   icon: "❄️", mode: "run",  modeName: "Carrera · salta y agáchate", grav: 1,    jump: 1,    speed: 0,
+      types: ["rock", "crate", "spikes", "drone", "rock"],
+      pal: PAL("#3b2a7a", "#b84a7d", "#ff9e5e", "#ffd98a", "#5d3a8c", "#3c2566", "#4a2c50", "#ff8a5c", 0.15) },
+    { id: "desierto", name: "Desierto Dorado", short: "Desierto", icon: "🌵", mode: "run", modeName: "Carrera rápida entre cactus", grav: 1,   jump: 1,    speed: 28,
+      types: ["cactus", "rock", "barrier", "cactus", "spikes"],
+      pal: PAL("#2a5f9e", "#e88f4a", "#ffd98a", "#fff3b0", "#c97b4a", "#9e5a33", "#8a5a30", "#ffcf87", 0) },
+    { id: "cielo",   name: "Cielo de Nubes",  short: "Cielo",    icon: "☁️", mode: "fly",  modeName: "¡A volar! Mantén el dedo y muévelo ↑↓", grav: 0.62, jump: 0.74, speed: 12,
+      types: ["pillar", "drone", "pillar", "pillar"],
+      pal: PAL("#274b8f", "#4a9ec4", "#bfe8ff", "#fff3b0", "#7fb8d9", "#4a86b8", "#5d8fc4", "#ffffff", 0) },
+    { id: "ciudad",  name: "Ciudad de Noche", short: "Ciudad",   icon: "🌃", mode: "run",  modeName: "Carrera entre drones", grav: 1,    jump: 1,    speed: 48,
+      types: ["barrier", "crate", "drone", "spikes", "drone"],
+      pal: PAL("#0d1030", "#2c2a5e", "#6a4a8f", "#f4e3ff", "#232048", "#171433", "#1e1a3a", "#ffd166", 0.7) },
+    { id: "volcan",  name: "Volcán de Lava",  short: "Volcán",   icon: "🌋", mode: "run",  modeName: "¡No pises la lava!", grav: 1.05, jump: 1.02, speed: 62,
+      types: ["lava", "rock", "spikes", "lava", "barrier"],
+      pal: PAL("#1a0a14", "#5e1a24", "#c44a24", "#ffb37a", "#4a1e2a", "#33141e", "#2a1216", "#ff7a33", 0.25) },
+    { id: "espacio", name: "¡El Espacio!",    short: "Espacio",  icon: "🚀", mode: "fly",  modeName: "Vuela entre meteoritos · Mantén el dedo y muévelo ↑↓", grav: 0.40, jump: 0.64, speed: 34,
+      types: ["meteor", "ufo", "pillar", "meteor", "ufo"],
+      pal: PAL("#03030f", "#101038", "#2a1a5e", "#c39bff", "#1a1440", "#100c2c", "#14102e", "#8ce6ff", 1) },
+    { id: "mar",     name: "Fondo del Mar",   short: "Mar",      icon: "🐠", mode: "swim", modeName: "¡A nadar! Toca para subir", grav: 0.30, jump: 0.58, speed: 8,
+      types: ["fish", "coral", "pillar", "fish", "coral"],
+      pal: PAL("#062a4a", "#0a5e7a", "#12a3a3", "#bff3ff", "#0a4460", "#063048", "#083a4a", "#ffd98a", 0.1) },
+    { id: "luna",    name: "La Luna",         short: "Luna",     icon: "🌙", mode: "moon", modeName: "Saltos gigantes, gravedad baja", grav: 0.42, jump: 0.80, speed: 56,
+      types: ["crystal", "rock", "meteor", "crystal", "spikes"],
+      pal: PAL("#0a0a24", "#2c2a52", "#5e5a8f", "#eaf6ff", "#3a3660", "#262244", "#3d3a55", "#cfd4ea", 1) },
+    { id: "trineo",  name: "Trineo en el Aire", short: "Trineo", icon: "🛷", mode: "sled", modeName: "¡En trineo! Mantén el dedo y muévelo ↑↓", grav: 0.50, jump: 0.80, speed: 40,
+      types: ["bird", "pine", "pillar", "bird", "drone"],
+      pal: PAL("#101a4a", "#2a4a8f", "#7ab8e8", "#eaf6ff", "#2a3a6e", "#1c2a52", "#b9d2f2", "#ffffff", 0.9) }
+  ];
+  /* Rutas secretas: se entra saltando dentro de un portal brillante. */
+  var SECRET_WORLDS = [
+    { id: "espacio", name: "Espacio Secreto",      short: "¡Secreto!", icon: "🛸", mode: "fly",  modeName: "Ruta secreta · ¡recoge todo!", grav: 0.40, jump: 0.64, speed: 20,
+      types: ["meteor", "ufo", "meteor"],
+      pal: PAL("#03030f", "#1a0f4a", "#4a1a7a", "#ff8fab", "#241254", "#160a38", "#1a0f38", "#ff8fab", 1) },
+    { id: "dulces",  name: "Reino de Dulces",      short: "¡Secreto!", icon: "🍭", mode: "run",  modeName: "Ruta secreta · ¡recoge todo!", grav: 0.9,  jump: 1.02, speed: 10,
+      types: ["candy", "crate", "candy"],
+      pal: PAL("#7a2a6e", "#e86aa8", "#ffc2dd", "#fff0f6", "#b84a8f", "#8f3570", "#6e2a55", "#ffd166", 0.2) },
+    { id: "alien",   name: "Planeta Alienígena",   short: "¡Secreto!", icon: "👽", mode: "moon", modeName: "Ruta secreta · ¡recoge todo!", grav: 0.5,  jump: 0.85, speed: 16,
+      types: ["alienplant", "ufo", "crystal"],
+      pal: PAL("#0a2a1a", "#145e3a", "#3aa86e", "#c2ffd9", "#14522f", "#0a3820", "#0d3320", "#7dffb0", 0.8) },
+    { id: "tesoro",  name: "Isla del Tesoro",      short: "¡Secreto!", icon: "🏴‍☠️", mode: "run", modeName: "Ruta secreta · ¡recoge todo!", grav: 1,    jump: 1,    speed: 10,
+      types: ["crate", "rock", "barrier"],
+      pal: PAL("#1a6ea8", "#3ab8c4", "#ffe8a8", "#fff3b0", "#2a8f7a", "#1a6e5a", "#c9a35c", "#fff3d6", 0) },
+    { id: "arcoiris", name: "Ruta Arcoíris",       short: "¡Secreto!", icon: "🌈", mode: "fly",  modeName: "Ruta secreta · ¡recoge todo!", grav: 0.55, jump: 0.72, speed: 14,
+      types: ["pillar", "drone", "pillar"],
+      pal: PAL("#3a4a9e", "#8f6fe8", "#ffb3d9", "#ffffff", "#7a8fd9", "#5a6ec4", "#6a7fd0", "#ffffff", 0.3) }
+  ];
+  var WORLD_LEN = 125;      // metros por nivel antes de pasar al siguiente mundo
+  var SECRET_TIME = 20;     // segundos dentro de una ruta secreta
+  var worldIdx = 0, secretIdx = 0, nextSecret = 0, loopCount = 0, lastStartWorld = 0;
+  var inSecret = false, secretT = 0, secretsFound = 0, worldDist = 0;
+  var portals = [], portalIn = 1500;
+  var chimney = null, chimneyIn = 0, enteringChimney = null, chimneyScale = 1;
+  var finalWalk = false, chimneyApproach = 0; // final del nivel: caminas hacia la casa
+  var tutorial = false, tutStep = 0, tutTimer = 0, tutObstacle = null;
+  var walkKey = false, backKey = false;
+  var bannerText = "", bannerSub = "", bannerT = 0, warpT = 0;
+  /* Nivel secreto en nave extraterrestre: se entra volando hasta la parte
+     de arriba de la pantalla. Disparas a naves enemigas y esquivas sus
+     ataques durante 25 segundos y regresas a tu mundo con premio. */
+  var UFO_WORLD = { id: "nave", name: "Nave Extraterrestre", short: "¡Nave!", icon: "🛸", mode: "ufo",
+    modeName: "Mantén el dedo y muévelo ↑↓ · Disparas solo, esquiva sus ataques", grav: 0.42, jump: 0.8, speed: 30,
+    types: [], pal: PAL("#02020c", "#0d0a38", "#2a1a6e", "#c39bff", "#171040", "#0e0a2e", "#100c30", "#7dffb0", 1) };
+  var inUfo = false, ufoT = 0, UFO_TIME = 25, ufoKills = 0, ufoCooldown = 0;
+  var ufoEnemies = [], ufoBullets = [], lasers = [], ufoSpawnT = 0, laserT = 0;
+  /* Vuelo ganado con el recorrido: a los 10 s se gana (Santa con trineo,
+     hombre calabaza con capa, niño con alas plegables y cada personaje con
+     lo suyo) por 12 s; al acabarse se vuelve a ganar con 20 s más de
+     recorrido o al juntar 400 puntos más, lo que llegue primero. */
+  var FLIGHT_TIME = 12;
+  var flightT = 0, flightCharge = 0, flightNeed = 10, flightNextScore = 0;
+  var topHoldT = 0, topHintT = 0;
+  /* Dirección del vuelo: SOLO mientras vuela no hay saltitos ni aleteos.
+     Mantienes el dedo en la pantalla y lo mueves hacia arriba o hacia
+     abajo: el personaje sigue tu dedo suave y estable. Al soltar, planea
+     bajando despacio. En tierra (saltar/agacharse) y nadando no cambia. */
+  var flySteer = null;      // { id, startY, startPlayerY, y } dedo que dirige
+  var pointerYs = Object.create(null); // última Y de cada dedo en pantalla
+  var flyKeyUp = false, flyKeyDown = false; // teclado: mantener ↑ / ↓
+  function flightKind() {
+    var c = SEASON.char;
+    if (c === "santa") return "sleigh";
+    if (c === "pumpkin" || c === "skeleton" || c === "charro") return "cape";
+    return "wings";
+  }
+  function flightName() {
+    var c = SEASON.char;
+    if (c === "santa") return "Santa con trineo 🛷";
+    if (c === "pumpkin") return "Hombre Calabaza con capa 🎃";
+    if (c === "kid") return "Niño con alas plegables 🪽";
+    if (c === "skeleton") return "Catrín con capa 💀";
+    if (c === "charro") return "Charro con capa 🇲🇽";
+    if (c === "cupid") return "Cupido con alas 💘";
+    if (c === "bunny") return "Conejo con alas 🐰";
+    return SEASON.charName + " con alas 🪽";
+  }
+  function flightIcon() {
+    var k = flightKind();
+    return k === "sleigh" ? "🛷" : k === "cape" ? "🦸" : "🪽";
+  }
+  function earnFlight() {
+    flightT = FLIGHT_TIME; flightCharge = 0; flightNextScore = 0;
+    var u = unit();
+    player.grounded = false; player.jumps = 0; player.ducking = false;
+    player.vy = -220 * u; // despegue suave, sin saltito
+    burst(player.x + player.w / 2, player.y - player.h / 2, "rgba(140,230,255,", 26);
+    ringFx(player.x + player.w / 2, player.y - player.h / 2);
+    showBanner(flightIcon() + " ¡GANASTE EL VUELO!", flightName() + " · Mantén el dedo y muévelo ↑↓ · ¡Hasta arriba hay un secreto! 🛸");
+    sfx.wings();
+    updateHint();
+    showTouchHint(6000);
+    updateHud();
+  }
+  function endFlight() {
+    flightT = 0; flightCharge = 0; flightNeed = 20;
+    flightNextScore = score() + 400;
+    flySteer = null; // ya no vuela: el dedo deja de darle dirección
+    updateHint();
+    if (!player.grounded && !isAirMode()) player.jumps = 1; // un salto de rescate al caer
+    floatText(player.x + player.w / 2, player.y - player.h - 30 * unit(),
+      flightIcon() + " Se guarda el vuelo · Gánalo otra vez: 20 s o 400 puntos", "#8ce6ff");
+  }
+  function currentWorld() { return inUfo ? UFO_WORLD : inSecret ? SECRET_WORLDS[secretIdx] : WORLDS[worldIdx]; }
+  function isAirMode() { var m = currentWorld().mode; return m === "fly" || m === "swim" || m === "sled" || m === "ufo"; }
+  // Volando de verdad (vuelo ganado, mundo de vuelo, trineo o nave):
+  // solo ahí el dedo mantenido le da la dirección. Nadar no cuenta.
+  function isFlyingNow() {
+    var m = currentWorld().mode;
+    return flightT > 0 || m === "fly" || m === "sled" || m === "ufo";
+  }
+  function reanchorFlySteer() {
+    if (flySteer && player) { flySteer.startY = flySteer.y; flySteer.startPlayerY = player.y; }
+  }
+  function showBanner(text, sub) { bannerText = text; bannerSub = sub || ""; bannerT = 2.3; }
+  function updateHint() {
+    var m = currentWorld().mode;
+    if (m === "ufo") { el.hint1.textContent = "☝️ Mantén el dedo y muévelo ↑↓"; el.hint2.textContent = "🔫 Disparas solo · esquiva sus ataques"; }
+    else if (flightT > 0) { el.hint1.textContent = "☝️ Mantén el dedo y muévelo ↑↓"; el.hint2.textContent = "🧭 Así le das dirección al vuelo"; }
+    else if (m === "fly") { el.hint1.textContent = "☝️ Mantén el dedo y muévelo ↑↓"; el.hint2.textContent = "🧭 Así le das dirección al vuelo"; }
+    else if (m === "swim") { el.hint1.textContent = "👆 Toca para nadar"; el.hint2.textContent = "👇 Mantén abajo para hundirte"; }
+    else if (m === "sled") { el.hint1.textContent = "☝️ Mantén el dedo y muévelo ↑↓ 🛷"; el.hint2.textContent = "🧭 El trineo sigue tu dedo, sin saltitos"; }
+    else if (m === "moon") { el.hint1.textContent = "👆 Toca: salto gigante"; el.hint2.textContent = "👇 Mantén abajo para agacharte"; }
+    else { el.hint1.textContent = "👆 Toca para saltar"; el.hint2.textContent = "👇 Mantén abajo para agacharte"; }
+  }
+  var state = "menu"; // menu | playing | paused | over
+  var best = 0;
+
+  var player, obstacles, coinsArr, powerups, particles, floats;
+  var speed, distance, coinCount, bonus, level, lives, maxLives, shield;
+  var spawnIn, coinIn, powerIn, scroll, shake, flash, time, levelBanner, runPhase;
+  var energyT, giantT, giantScale, giantWarned, prizeBag;
+  var goldenT, goldenWarned;
+  var chaseGap = 0.85, chaseY = 0, chaseActive = false, chaseT = 0, chaseWarned = false;
+  var ENERGY_TIME = 7, GIANT_TIME = 8, GIANT_SCALE = 1.9;
+  var GOLDEN_TIME = 15; // Santa Dorado: invencible, rompe todo, puntos x2
+  var jumpBufferUntil = 0;
+
+  function reset(startWorld) {
+    var d = DIFFS[diffKey], u = unit();
+    worldIdx = (typeof startWorld === "number" ? startWorld : 0) % WORLDS.length;
+    secretIdx = 0; nextSecret = 0; loopCount = 0;
+    inSecret = false; secretT = 0; secretsFound = 0; worldDist = 0;
+    portals = []; portalIn = 1150; warpT = 0;
+    chimney = null; chimneyIn = 0; enteringChimney = null; chimneyScale = 1;
+    finalWalk = false; tutorial = false; tutStep = 0; tutObstacle = null;
+    inUfo = false; ufoT = 0; ufoKills = 0; ufoCooldown = 0;
+    ufoEnemies = []; ufoBullets = []; lasers = []; ufoSpawnT = 0; laserT = 0;
+    flightT = 0; flightCharge = 0; flightNeed = 10; flightNextScore = 0; topHoldT = 0; topHintT = 0;
+    flySteer = null; flyKeyUp = false; flyKeyDown = false;
+    var world = WORLDS[worldIdx];
+    player = {
+      x: playerHomeX(), y: isAirMode() ? groundY() - 135 * u : groundY(), vy: 0,
+      w: 56 * u, h: 58 * u, duckH: 34 * u,
+      ducking: false, grounded: !isAirMode(), jumps: 0, invuln: 0, tilt: 0
+    };
+    reviveUsed = false;
+    obstacles = []; coinsArr = []; powerups = []; particles = []; floats = [];
+    speed = d.speed + world.speed; distance = 0; coinCount = 0; bonus = 0;
+    level = worldIdx + 1; lives = d.lives; maxLives = d.lives; shield = false;
+    spawnIn = 650; coinIn = 280; powerIn = 1700;
+    energyT = 0; giantT = 0; giantScale = 1; giantWarned = false;
+    goldenT = 0; goldenWarned = false;
+    chaseGap = 0.85; chaseY = player.y; chaseActive = false; chaseT = 0; chaseWarned = false;
+    // El primer premio es el gigante, luego energía, vida y escudo; después se mezclan.
+    prizeBag = ["shield", "heart", "energy", "giant"];
+    scroll = 0; shake = 0; flash = 0; time = 0; levelBanner = 0; runPhase = 0;
+    updateHint();
+    showBanner(world.icon + " Nivel " + level + ": " + world.name, world.modeName);
+    updateHud();
+  }
+
+  function score() { return Math.floor(distance) + coinCount * 25 + bonus; }
+
+  var hudCache = {};
+  function hudSet(key, apply, value) {
+    if (hudCache[key] !== value) { hudCache[key] = value; apply(value); }
+  }
+  function updateHud() {
+    hudSet("hearts", function () {
+      var heartsHtml = "";
+      var slots = Math.max(maxLives, lives);
+      for (var i = 0; i < slots; i++) {
+        var extra = i >= maxLives;
+        heartsHtml += '<span class="' + (i < lives ? "" : "lost") + '">' + (extra ? "💛" : "❤️") + '</span>';
+      }
+      if (shield) heartsHtml += '<span title="Escudo activo">🛡️</span>';
+      el.hearts.innerHTML = heartsHtml;
+    }, lives + "/" + maxLives + "/" + (shield ? 1 : 0));
+    hudSet("score", function (v) { el.score.textContent = v; }, score().toLocaleString("es"));
+    hudSet("coins", function (v) { el.coins.textContent = v; }, String(bankCoins));
+    hudSet("level", function (v) { el.level.textContent = v; }, String(level));
+    hudSet("dist", function (v) { el.dist.textContent = v; }, Math.floor(distance) + " m");
+    // Chips de efectos activos con su cuenta atrás
+    hudSet("fxGiantHidden", function (v) { el.fxGiant.hidden = v; }, giantT <= 0);
+    if (giantT > 0) {
+      hudSet("fxGiantBar", function (v) { el.fxGiantBar.style.transform = "scaleX(" + v + ")"; },
+        Math.round(Math.min(1, giantT / GIANT_TIME) * 50) / 50);
+      hudSet("fxGiantSecs", function (v) { el.fxGiantSecs.textContent = v; }, Math.ceil(giantT) + "s");
+      hudSet("fxGiantEnding", function (v) { el.fxGiant.classList.toggle("ending", v); }, giantT <= 2);
+    }
+    hudSet("fxEnergyHidden", function (v) { el.fxEnergy.hidden = v; }, energyT <= 0);
+    if (energyT > 0) {
+      hudSet("fxEnergyBar", function (v) { el.fxEnergyBar.style.transform = "scaleX(" + v + ")"; },
+        Math.round(Math.min(1, energyT / ENERGY_TIME) * 50) / 50);
+      hudSet("fxEnergySecs", function (v) { el.fxEnergySecs.textContent = v; }, Math.ceil(energyT) + "s");
+      hudSet("fxEnergyEnding", function (v) { el.fxEnergy.classList.toggle("ending", v); }, energyT <= 2);
+    }
+    hudSet("fxGoldenHidden", function (v) { el.fxGolden.hidden = v; }, goldenT <= 0);
+    if (goldenT > 0) {
+      hudSet("fxGoldenBar", function (v) { el.fxGoldenBar.style.transform = "scaleX(" + v + ")"; },
+        Math.round(Math.min(1, goldenT / GOLDEN_TIME) * 50) / 50);
+      hudSet("fxGoldenSecs", function (v) { el.fxGoldenSecs.textContent = v; }, Math.ceil(goldenT) + "s");
+      hudSet("fxGoldenEnding", function (v) { el.fxGolden.classList.toggle("ending", v); }, goldenT <= 3);
+    }
+    hudSet("fxShieldHidden", function (v) { el.fxShield.hidden = v; }, !shield);
+    var showFlight = state === "playing" && !tutorial && !inUfo && currentWorld().mode !== "swim";
+    hudSet("fxFlightHidden", function (v) { el.fxFlight.hidden = v; }, !showFlight);
+    if (showFlight) {
+      if (flightT > 0) {
+        hudSet("fxFlightLabel", function (v) { el.fxFlightLabel.textContent = v; },
+          flightIcon() + " ¡VUELO!");
+        hudSet("fxFlightBar", function (v) { el.fxFlightBar.style.transform = "scaleX(" + v + ")"; },
+          Math.round(Math.min(1, flightT / FLIGHT_TIME) * 50) / 50);
+        hudSet("fxFlightSecs", function (v) { el.fxFlightSecs.textContent = v; }, Math.ceil(flightT) + "s");
+        hudSet("fxFlightEnding", function (v) { el.fxFlight.classList.toggle("ending", v); }, flightT <= 3);
+      } else {
+        hudSet("fxFlightLabel", function (v) { el.fxFlightLabel.textContent = v; },
+          flightIcon() + " Vuelo en " + Math.max(0, Math.ceil(flightNeed - flightCharge)) + "s");
+        hudSet("fxFlightBar", function (v) { el.fxFlightBar.style.transform = "scaleX(" + v + ")"; },
+          Math.round(Math.min(1, flightCharge / flightNeed) * 50) / 50);
+        hudSet("fxFlightSecs", function (v) { el.fxFlightSecs.textContent = v; },
+          Math.max(0, Math.ceil(flightNeed - flightCharge)) + "s");
+        hudSet("fxFlightEnding", function (v) { el.fxFlight.classList.toggle("ending", v); }, false);
+      }
+    }
+    hudSet("fxUfoHidden", function (v) { el.fxUfo.hidden = v; }, !inUfo);
+    if (inUfo) {
+      hudSet("fxUfoLabel", function (v) { el.fxUfoLabel.textContent = v; },
+        "🛸 Nave extraterrestre · 💥 " + ufoKills + (ufoKills === 1 ? " nave" : " naves"));
+      hudSet("fxUfoBar", function (v) { el.fxUfoBar.style.transform = "scaleX(" + v + ")"; },
+        Math.round(Math.min(1, ufoT / UFO_TIME) * 50) / 50);
+      hudSet("fxUfoSecs", function (v) { el.fxUfoSecs.textContent = v; }, Math.ceil(ufoT) + "s");
+    }
+    hudSet("fxChaseHidden", function (v) { el.fxChase.hidden = v; }, !chaseActive || state !== "playing" || inUfo);
+    if (chaseActive && state === "playing") {
+      hudSet("fxChaseBar", function (v) { el.fxChaseBar.style.transform = "scaleX(" + v + ")"; },
+        Math.round(Math.max(0.04, chaseGap) * 50) / 50);
+      hudSet("fxChaseEnding", function (v) { el.fxChase.classList.toggle("ending", v); }, chaseGap < 0.32);
+    }
+    var cw = currentWorld();
+    hudSet("worldChip", function (v) { el.worldChip.textContent = v; },
+      inUfo ? "🛸 Nivel secreto: nave"
+        : (!inSecret && worldDist >= WORLD_LEN) ? "🏠 ¡A la chimenea!"
+        : cw.icon + " " + (inSecret ? cw.name : "Nivel " + level + " · " + cw.short));
+    hudSet("fxSecretHidden", function (v) { el.fxSecret.hidden = v; }, !inSecret);
+    if (inSecret) {
+      hudSet("fxSecretBar", function (v) { el.fxSecretBar.style.transform = "scaleX(" + v + ")"; },
+        Math.round(Math.min(1, secretT / SECRET_TIME) * 50) / 50);
+      hudSet("fxSecretSecs", function (v) { el.fxSecretSecs.textContent = v; }, Math.ceil(secretT) + "s");
+    }
+    // La barra inferior marca el avance al siguiente mundo (o el tiempo secreto)
+    hudSet("fill2", function (v) { el.levelFill.style.transform = "scaleX(" + v + ")"; },
+      Math.round((inUfo ? 1 - ufoT / UFO_TIME : inSecret ? 1 - secretT / SECRET_TIME : Math.min(1, worldDist / WORLD_LEN)) * 200) / 200);
+  }
+  function pointMult() { return (energyT > 0 || goldenT > 0) ? 2 : 1; }
+
+  /* ---------------- Generación ---------------- */
+  function spawnObstacle() {
+    var u = unit(), gy = groundY(), world = currentWorld(), mode = world.mode;
+    var type = world.types[Math.floor(Math.random() * world.types.length)];
+    var ob;
+    if (type === "pillar") {
+      // Columna con un hueco: hay que volar/nadar por el hueco
+      var gapH = (mode === "swim" ? 195 : 182) * u - Math.min(26, loopCount * 7) * u;
+      var minC = 125 * u, maxC = Math.max(minC + 12, gy - 125 * u);
+      ob = { type: type, w: 76 * u, h: H, x: W + 70, y: 0,
+             gapY: minC + Math.random() * (maxC - minC), gapH: gapH,
+             seed: Math.random() * 10, passed: false };
+    } else if (type === "drone" || type === "ufo" || type === "meteor" || type === "fish" || type === "bird") {
+      ob = { type: type,
+             w: (type === "meteor" ? 54 : type === "fish" ? 64 : type === "bird" ? 56 : 60) * u,
+             h: (type === "meteor" ? 48 : type === "bird" ? 34 : 38) * u,
+             bob: Math.random() * 6.28, seed: Math.random() * 10, passed: false };
+      ob.x = W + 70;
+      // En vuelo/nado aparecen a cualquier altura; corriendo, a la altura de la cabeza (agáchate)
+      ob.baseY = (mode === "fly" || mode === "swim" || mode === "sled")
+        ? 64 * u + Math.random() * Math.max(70, gy - 200 * u)
+        : gy - 96 * u;
+      ob.y = ob.baseY;
+    } else {
+      var SIZES = { lava: [106, 28], crystal: [48, 90], candy: [50, 94], coral: [58, 88],
+                    alienplant: [54, 86], spikes: [66, 54], barrier: [34, 86], pine: [74, 168],
+                    cactus: [54, 90], rock: [54, 54], crate: [52, 54] };
+      var sz = SIZES[type] || [50, 54];
+      ob = { type: type,
+             w: (sz[0] + Math.random() * 10) * u,
+             h: (sz[1] + Math.random() * 14) * u,
+             seed: Math.random() * 10, passed: false };
+      ob.x = W + 70; ob.y = gy - ob.h;
+    }
+    obstacles.push(ob);
+    var d = DIFFS[diffKey];
+    var gapFactor = type === "pillar" ? 1.3 : 0.92;
+    spawnIn = speed * gapFactor * d.gap + Math.random() * speed * 0.8 * d.gap;
+    if (inSecret) spawnIn *= 1.4; // en la ruta secreta hay menos peligro y más premios
+  }
+
+  function spawnCoins() {
+    var u = unit(), gy = groundY();
+    var pattern = Math.floor(Math.random() * 3);
+    var n = 5 + Math.floor(Math.random() * 3);
+    var startX = W + 80;
+    var airBase = 95 * u + Math.random() * Math.max(60, gy - 230 * u);
+    for (var i = 0; i < n; i++) {
+      var cx = startX + i * 42 * u, cy;
+      if (isAirMode()) cy = airBase + Math.sin(i / Math.max(1, n - 1) * Math.PI) * 46 * u;
+      else if (pattern === 0) cy = gy - 46 * u;                                   // línea baja
+      else if (pattern === 1) cy = gy - (70 + Math.sin(i / (n - 1) * Math.PI) * 95) * u; // arco de salto
+      else cy = gy - 130 * u;                                                // línea alta
+      coinsArr.push({ x: cx, y: cy, r: 13 * u, taken: false, phase: i * 0.5 });
+    }
+    coinIn = inSecret ? 420 + Math.random() * 500 : 900 + Math.random() * 1400;
+  }
+
+  function spawnPowerup() {
+    var u = unit(), gy = groundY();
+    if (!prizeBag.length) {
+      prizeBag = ["energy", "giant", "heart", "shield", "energy", "giant"];
+      for (var i = prizeBag.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = prizeBag[i]; prizeBag[i] = prizeBag[j]; prizeBag[j] = tmp;
+      }
+    }
+    var kind = prizeBag.pop();
+    // El gigante va bajito para alcanzarlo corriendo; los demás varían de altura.
+    var hgt = kind === "giant" ? 66 * u : (70 + Math.random() * 42) * u;
+    var py = isAirMode() ? 100 * u + Math.random() * Math.max(60, gy - 240 * u) : gy - hgt;
+    powerups.push({ kind: kind, x: W + 80, y: py, r: 20 * u, phase: Math.random() * 6.28 });
+    powerIn = 3000 + Math.random() * 1700;
+  }
+
+  /* ---------------- Portales y cambio de mundo ---------------- */
+  function spawnPortal() {
+    var u = unit(), gy = groundY();
+    var dest = nextSecret % SECRET_WORLDS.length;
+    portals.push({
+      x: W + 90,
+      y: isAirMode() ? gy * 0.46 : gy - 118 * u,
+      r: 47 * u, dest: dest, phase: Math.random() * 6.28
+    });
+    floatText(W - 110 * u, 92 * u, "🌀 ¡Ruta secreta!", "#e3ccff");
+    sfx.portal();
+  }
+  function placePlayerForMode() {
+    var u = unit(), gy = groundY();
+    if (isAirMode()) {
+      if (player.y > gy - 90 * u) player.y = gy - 135 * u;
+      player.vy = isFlyingNow() ? 0 : Math.min(player.vy, -240 * u); // volando: sin impulso
+      player.grounded = false;
+    }
+    player.jumps = 0; player.ducking = false; player.invuln = Math.max(player.invuln, 1.1);
+  }
+  function warpFx() {
+    warpT = 0.85; shake = Math.max(shake, 7);
+    var cx = player.x + player.w / 2, cy = player.y - player.h / 2;
+    burst(cx, cy, "rgba(195,155,255,", 26);
+    burst(cx, cy, "rgba(140,230,255,", 20);
+    burst(cx, cy, "rgba(255,209,102,", 18);
+    ringFx(cx, cy);
+    sfx.warp();
+  }
+  function enterSecret(dest) {
+    secretIdx = dest; nextSecret = dest + 1;
+    inSecret = true; secretT = SECRET_TIME; secretsFound++;
+    bonus += 200 * pointMult();
+    obstacles = []; portals = []; chimney = null; finalWalk = false;
+    chaseGap = Math.max(chaseGap, 0.82);
+    coinIn = 120; powerIn = Math.min(powerIn, 1300);
+    speed = Math.max(330, speed - 36);
+    var w = currentWorld();
+    placePlayerForMode(); reanchorFlySteer(); warpFx(); updateHint(); showTouchHint();
+    showBanner("🌀 ¡RUTA SECRETA!", w.icon + " " + w.name + " · +200 puntos");
+    skyGradKey = ""; sunGlowKey = "";
+    updateHud();
+  }
+  function exitSecret() {
+    inSecret = false; secretT = 0;
+    obstacles = []; portals = [];
+    portalIn = 6200 + Math.random() * 2600;
+    speed += 36;
+    var reward;
+    if (lives < maxLives + 1) { lives++; reward = "Premio: +1 vida ❤️"; }
+    else { bonus += 200 * pointMult(); reward = "Premio: +200 puntos"; }
+    coinIn = 160;
+    var w = currentWorld();
+    placePlayerForMode(); reanchorFlySteer(); warpFx(); updateHint(); showTouchHint();
+    showBanner(w.icon + " De vuelta: " + w.name, reward);
+    skyGradKey = ""; sunGlowKey = "";
+    updateHud();
+  }
+
+  /* ---------------- Nivel secreto: nave extraterrestre ---------------- */
+  function shootLaser() {
+    var u = unit();
+    lasers.push({ x: player.x + player.w * 0.95, y: player.y - player.h * 0.45,
+                  vx: 980 * u, r: 5 * u });
+    sfx.laser();
+  }
+  function enterUfo() {
+    var u = unit();
+    inUfo = true; ufoT = UFO_TIME; ufoKills = 0;
+    secretsFound++;
+    bonus += 200 * pointMult();
+    obstacles = []; portals = []; powerups = [];
+    ufoEnemies = []; ufoBullets = []; lasers = [];
+    ufoSpawnT = 0.55; laserT = 0.25;
+    flightT = 0; flightCharge = 0; topHoldT = 0;
+    player.y = Math.max(150 * u, Math.min(player.y, groundY() - 150 * u));
+    player.vy = 0; player.grounded = false; player.ducking = false;
+    player.invuln = Math.max(player.invuln, 1.6);
+    chaseGap = Math.max(chaseGap, 0.9);
+    reanchorFlySteer(); // el dedo que te subió sigue dirigiendo la nave
+    warpFx(); updateHint(); showTouchHint(6000);
+    showBanner("🛸 ¡NIVEL SECRETO!", "Nave extraterrestre · Dispara a las naves enemigas y esquiva sus ataques · +200");
+    skyGradKey = ""; sunGlowKey = "";
+    updateHud();
+  }
+  function exitUfo() {
+    inUfo = false; ufoT = 0;
+    ufoEnemies = []; ufoBullets = []; lasers = [];
+    ufoCooldown = 30; // no reentrar de inmediato al regresar arriba
+    flightT = 0; flightCharge = 0; flightNeed = 20; flightNextScore = score() + 400;
+    var u = unit(), gy = groundY();
+    player.invuln = Math.max(player.invuln, 2);
+    player.ducking = false;
+    if (isAirMode()) { player.y = Math.min(player.y, gy - 135 * u); player.vy = isFlyingNow() ? 0 : Math.min(player.vy, -200 * u); }
+    else { player.y = Math.min(player.y, gy - 190 * u); player.vy = 0; player.jumps = 1; player.grounded = false; }
+    reanchorFlySteer();
+    var reward;
+    if (lives < maxLives + 1) { lives++; reward = "Premio: +1 vida ❤️ · 💥 " + ufoKills + " naves destruidas"; }
+    else { bonus += 300 * pointMult(); reward = "Premio: +300 puntos · 💥 " + ufoKills + " naves destruidas"; }
+    coinIn = Math.min(coinIn, 300);
+    warpFx(); updateHint(); showTouchHint();
+    showBanner(currentWorld().icon + " De vuelta: " + currentWorld().name, reward);
+    skyGradKey = ""; sunGlowKey = "";
+    updateHud();
+  }
+  function spawnEnemyShip() {
+    var u = unit(), gy = groundY();
+    var hp = Math.random() < 0.3 ? 3 : 2;
+    ufoEnemies.push({
+      x: W + 80, baseY: 84 * u + Math.random() * Math.max(80, gy - 210 * u), y: 0,
+      w: 68 * u, h: 36 * u, hp: hp, maxHp: hp,
+      vx: -(175 + Math.random() * 95 + level * 5) * Math.max(0.62, Math.min(1, W / 900)),
+      phase: Math.random() * 6.28, shootT: 0.9 + Math.random() * 1.1,
+      colorIdx: Math.floor(Math.random() * 4), dead: false
+    });
+  }
+  function updateUfo(dt, box) {
+    var u = unit();
+    ufoT -= dt;
+    if (ufoT <= 0) { exitUfo(); return false; }
+    // Disparo automático + disparo extra al tocar (en jump)
+    laserT -= dt;
+    if (laserT <= 0) { laserT = 0.30; shootLaser(); }
+    ufoSpawnT -= dt;
+    if (ufoSpawnT <= 0) {
+      spawnEnemyShip();
+      ufoSpawnT = Math.max(0.72, 1.25 - level * 0.04) + Math.random() * 0.45;
+    }
+    // Láseres del jugador
+    for (var li = lasers.length - 1; li >= 0; li--) {
+      var lz = lasers[li];
+      lz.x += lz.vx * dt;
+      if (lz.x > W + 60) { lasers.splice(li, 1); continue; }
+      for (var ei = ufoEnemies.length - 1; ei >= 0; ei--) {
+        var en = ufoEnemies[ei];
+        if (en.dead) continue;
+        if (lz.x > en.x - en.w / 2 && lz.x < en.x + en.w / 2 &&
+            Math.abs(lz.y - en.y) < en.h * 0.62) {
+          lasers.splice(li, 1);
+          en.hp--;
+          burst(lz.x, lz.y, "rgba(125,255,176,", 10);
+          if (en.hp <= 0) {
+            en.dead = true;
+            ufoKills++;
+            var pts = 50 * pointMult();
+            bonus += pts;
+            shake = Math.max(shake, 7);
+            burst(en.x, en.y, "rgba(255,160,90,", 30);
+            burst(en.x, en.y, "rgba(140,230,255,", 18);
+            floatText(en.x, en.y - 34 * u, "💥 ¡Nave destruida! +" + pts, "#aef2c0");
+            sfx.explosion();
+            if (Math.random() < 0.45) {
+              coinsArr.push({ x: en.x, y: en.y, r: 13 * u, taken: false, phase: Math.random() * 6.28 });
+            }
+          } else {
+            sfx.hit();
+          }
+          break;
+        }
+      }
+    }
+    // Naves enemigas: avanzan, disparan apuntando y chocan
+    var pcx = box.x + box.w / 2, pcy = box.y + box.h / 2;
+    for (var i = ufoEnemies.length - 1; i >= 0; i--) {
+      var e = ufoEnemies[i];
+      e.x += e.vx * dt;
+      e.y = e.baseY + Math.sin(time * 2.6 + e.phase) * 20 * u;
+      if (e.dead || e.x < -110) { ufoEnemies.splice(i, 1); continue; }
+      e.shootT -= dt;
+      if (e.shootT <= 0 && e.x > player.x + 90 * u) {
+        e.shootT = 1.5 + Math.random() * 1.0;
+        var dx = pcx - (e.x - e.w / 2), dy = pcy - e.y;
+        var len = Math.sqrt(dx * dx + dy * dy) || 1;
+        var spd = (315 + level * 7) * u;
+        ufoBullets.push({ x: e.x - e.w / 2, y: e.y + 4 * u,
+                          vx: dx / len * spd, vy: dy / len * spd, r: 7 * u });
+        sfx.enemyShot();
+      }
+      var ebox = { x: e.x - e.w / 2, y: e.y - e.h / 2, w: e.w, h: e.h, type: "ufo" };
+      if (overlap(box, ebox, 9 * u)) {
+        if (giantT > 0 || goldenT > 0) {
+          e.dead = true; ufoKills++; bonus += 50 * pointMult();
+          burst(e.x, e.y, "rgba(255,160,90,", 30); sfx.explosion();
+        } else if (player.invuln <= 0) {
+          hit(ebox);
+          e.dead = true;
+          if (state !== "playing") return false;
+          box = playerBox(); pcx = box.x + box.w / 2; pcy = box.y + box.h / 2;
+        }
+      }
+    }
+    // Ataques enemigos: esquívalos subiendo o bajando
+    for (var bi = ufoBullets.length - 1; bi >= 0; bi--) {
+      var b = ufoBullets[bi];
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      if (b.x < -60 || b.x > W + 60 || b.y < -60 || b.y > H + 60) { ufoBullets.splice(bi, 1); continue; }
+      var bdx = b.x - pcx, bdy = b.y - pcy;
+      if (bdx * bdx + bdy * bdy < Math.pow(b.r + 30 * u * Math.max(1, giantScale * 0.8), 2)) {
+        ufoBullets.splice(bi, 1);
+        if (giantT > 0 || goldenT > 0) {
+          bonus += 10 * pointMult();
+          burst(b.x, b.y, "rgba(255,209,102,", 14);
+          floatText(b.x, b.y - 26 * u, "💥 +10", "#ffd166");
+          sfx.smash();
+        } else if (player.invuln <= 0) {
+          hit({ x: b.x - b.r, y: b.y - b.r, w: b.r * 2, h: b.r * 2, type: "ufo" });
+          if (state !== "playing") return false;
+          box = playerBox(); pcx = box.x + box.w / 2; pcy = box.y + box.h / 2;
+        }
+      }
+    }
+    return true;
+  }
+
+  /* Solo al final del nivel aparece la casa: se queda fija a la derecha,
+     el mundo deja de avanzar y caminas hacia ella para meterte en la
+     chimenea y cambiar de nivel. Ya no se te pasa la casa. */
+  function spawnChimney() {
+    var u = unit(), gy = groundY();
+    var topY = isAirMode() ? Math.max(96 * u, gy - 252 * u) : gy - 188 * u;
+    var w = 202 * u;
+    chimney = { x: W + 70, w: w, topY: topY, roofY: topY + 58 * u,
+                targetX: Math.max(playerHomeX() + 90 * u, W - w - 14) };
+    finalWalk = true;
+    obstacles = []; portals = [];
+    chaseActive = true; chaseGap = Math.max(chaseGap, 0.88); chaseY = player.y;
+    showBanner("🏠 ¡Final del nivel!", "Camina hacia la casa y métete en la chimenea");
+    el.hint1.textContent = "👉 Mantén presionado a la derecha para caminar";
+    el.hint2.textContent = isFlyingNow() ? "🏠 Al llegar, mantén el dedo a la izquierda y muévelo ↑ a la chimenea"
+                                       : isAirMode() ? "🏠 Al llegar, toca a la izquierda para nadar a la chimenea"
+                                       : "🏠 Al llegar, toca a la izquierda para saltar a la chimenea";
+    showTouchHint(14000);
+    sfx.bells();
+  }
+  function startEnterChimney() {
+    var u = unit();
+    enteringChimney = {
+      t: 0,
+      x: chimney.x + chimney.w * 0.68,
+      y: chimney.topY + 36 * u
+    };
+    player.invuln = 2;
+    burst(enteringChimney.x, chimney.topY, "rgba(255,255,255,", 22);
+    burst(enteringChimney.x, chimney.topY, "rgba(255,209,102,", 14);
+    floatText(enteringChimney.x, chimney.topY - 52 * u, "🏠 ¡Por la chimenea! +100", "#ffd166");
+    sfx.chimney();
+  }
+  function advanceWorld() {
+    worldIdx++;
+    if (worldIdx >= WORLDS.length) { worldIdx = 0; loopCount++; }
+    level++;
+    worldDist = 0;
+    speed += 20;
+    bonus += 100 * pointMult();
+    obstacles = []; portals = [];
+    chimney = null; chimneyIn = 0; enteringChimney = null; chimneyScale = 1; finalWalk = false;
+    chaseGap = Math.max(chaseGap, 0.82); chaseY = player.y;
+    portalIn = Math.max(portalIn, 2400);
+    spawnIn = Math.max(spawnIn, 750);
+    player.x = playerHomeX();
+    player.vy = 0; player.tilt = 0; player.ducking = false;
+    if (!isAirMode()) { player.y = groundY(); player.grounded = true; player.jumps = 0; }
+    var w = currentWorld();
+    placePlayerForMode(); reanchorFlySteer(); warpFx(); updateHint(); showTouchHint();
+    showBanner(w.icon + " Nivel " + level + ": " + w.name, w.modeName + " · +100");
+    sfx.level();
+    skyGradKey = ""; sunGlowKey = "";
+    updateHud();
+  }
+
+  /* ---------------- Tutorial: una partida corta para aprender ----------------
+     Sin botones de instrucciones: se aprende jugando. Saltar una roca,
+     agacharse bajo un dron, recoger monedas para alejar al perseguidor y
+     caminar a la casa para entrar por la chimenea. No pierdes vidas. */
+  function tutPrompt(h1, h2) {
+    el.hint1.textContent = h1; el.hint2.textContent = h2;
+    showTouchHint(14000);
+  }
+  function spawnTutObstacle(type) {
+    var u = unit(), gy = groundY(), ob;
+    if (type === "drone") {
+      ob = { type: "drone", w: 60 * u, h: 38 * u, bob: 0, seed: 1, passed: false,
+             x: W + 230, baseY: gy - 96 * u };
+      ob.y = ob.baseY;
+    } else {
+      ob = { type: "rock", w: 56 * u, h: 56 * u, seed: 1, passed: false, x: W + 230 };
+      ob.y = gy - ob.h;
+    }
+    obstacles.push(ob);
+    tutObstacle = ob;
+    return ob;
+  }
+  function spawnTutCoins(arc) {
+    var u = unit(), gy = groundY();
+    for (var i = 0; i < 6; i++) {
+      coinsArr.push({ x: W + 90 + i * 44 * u,
+        y: arc ? gy - (70 + Math.sin(i / 5 * Math.PI) * 95) * u : gy - 42 * u,
+        r: 13 * u, taken: false, phase: i * 0.5 });
+    }
+  }
+  function startTutorial() {
+    ensureAudio(); clearPointers();
+    reset(0);
+    tutorial = true; tutStep = 0; tutTimer = 1.1; tutObstacle = null;
+    speed = 300;
+    chaseActive = true; chaseGap = 0.88; chaseY = player.y;
+    state = "playing";
+    el.menu.hidden = true; el.pause.hidden = true; el.over.hidden = true; el.skins.hidden = true;
+    showBanner("🎓 ¡Tutorial!", "Una partida cortita para aprender a jugar");
+    tutPrompt("👆 Toca la pantalla para saltar", "👇 Mantén presionada la parte de abajo para agacharte");
+    updateHud();
+  }
+  function finishTutorial() {
+    tutorial = false; finalWalk = false;
+    state = "menu";
+    reset(0);
+    el.menu.hidden = false; el.pause.hidden = true; el.over.hidden = true; el.skins.hidden = true;
+    el.tutorialNote.hidden = false;
+    el.tutorialBtn.innerHTML = "🎓 Tutorial otra vez<small>Una partida corta para practicar</small>";
+    spawnCoins();
+    sfx.level();
+    updateHud(); renderSkinShops();
+  }
+  function tutorialUpdate(dt) {
+    if (!tutorial || finalWalk) return;
+    if (tutStep === 0) {
+      tutTimer -= dt;
+      if (tutTimer <= 0) {
+        tutStep = 1; spawnTutObstacle("rock"); spawnTutCoins(true);
+        tutPrompt("👆 ¡Toca para saltar la roca!", "Toca otra vez en el aire para doble salto");
+      }
+    } else if (tutStep === 1 || tutStep === 2) {
+      if (!tutObstacle || tutObstacle.passed || tutObstacle.dead ||
+          obstacles.indexOf(tutObstacle) === -1) {
+        if (tutStep === 1) {
+          tutStep = 2; spawnTutObstacle("drone"); spawnTutCoins(false);
+          tutPrompt("👇 ¡Mantén presionado abajo para agacharte!", "Así pasas por debajo del dron");
+        } else {
+          tutStep = 3; tutTimer = 4.6; spawnTutCoins(true);
+          tutPrompt("🪙 Recoge monedas para alejar " +
+            (SEASON.chaser === "grinch" ? "al Grinch" : SEASON.chaser === "ghost" ? "al fantasma" : "al monstruo") + " 💚",
+            "100 monedas desbloquean una skin 👕");
+        }
+      }
+    } else if (tutStep === 3) {
+      tutTimer -= dt;
+      if (tutTimer <= 0) { tutStep = 4; worldDist = WORLD_LEN; }
+    }
+  }
+  el.tutorialBtn.addEventListener("click", function () { this.blur(); startTutorial(); });
+
+  /* ---------------- Acciones ---------------- */
+  function jump() {
+    if (state !== "playing") return;
+    var u = unit(), world = currentWorld();
+    if (isFlyingNow()) {
+      // Volando NO hay saltitos: la dirección la da el dedo mantenido
+      // (ver la física de vuelo). En la nave, tocar solo dispara extra.
+      player.ducking = false;
+      if (inUfo) { shootLaser(); dust(player.x - 10 * u, player.y, 2); }
+      return;
+    }
+    if (world.mode === "swim") {
+      // Nadar sí sigue igual: tocar = brazada para subir
+      player.vy = -925 * u * world.jump;
+      player.ducking = false;
+      sfx.splash(); ringFx(player.x + player.w / 2, player.y);
+      return;
+    }
+    if (player.grounded) {
+      jumpBufferUntil = 0;
+      player.vy = -1040 * u * world.jump * (giantT > 0 ? 1.08 : 1);
+      player.grounded = false; player.jumps = 1;
+      player.ducking = false;
+      sfx.jump(); dust(player.x, groundY(), 7);
+    } else if (player.jumps === 1) {
+      player.vy = -900 * u * world.jump; player.jumps = 2;
+      sfx.jump2(); ringFx(player.x + player.w / 2, player.y);
+    } else {
+      // Ya usó los dos saltos: si toca justo antes de caer, salta al tocar el suelo.
+      jumpBufferUntil = performance.now() + 170;
+    }
+  }
+  function setDuck(on) {
+    if (state !== "playing") { player && (player.ducking = false); return; }
+    if (isFlyingNow()) { player.ducking = false; return; } // volando manda el dedo, no agacharse
+    player.ducking = on;
+    if (on && !player.grounded && !isAirMode()) player.vy = Math.max(player.vy, 1500 * unit() * currentWorld().grav); // caída rápida
+  }
+
+  function dust(x, y, n) {
+    for (var i = 0; i < n; i++) {
+      particles.push({
+        x: x + Math.random() * 24, y: y - Math.random() * 6,
+        vx: -60 - Math.random() * 130, vy: -20 - Math.random() * 70,
+        r: 3 + Math.random() * 6, life: 0.45 + Math.random() * 0.3, max: 0.75,
+        color: "rgba(255,255,255,", grav: -60
+      });
+    }
+  }
+  function burst(x, y, color, n) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * 6.28, sp = 90 + Math.random() * 260;
+      particles.push({
+        x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 80,
+        r: 2.5 + Math.random() * 4.5, life: 0.5 + Math.random() * 0.4, max: 0.9,
+        color: color, grav: 520
+      });
+    }
+  }
+  function ringFx(x, y) {
+    for (var i = 0; i < 10; i++) {
+      var a = (i / 10) * 6.28;
+      particles.push({
+        x: x, y: y, vx: Math.cos(a) * 150, vy: Math.sin(a) * 55,
+        r: 3, life: 0.32, max: 0.32, color: "rgba(140,230,255,", grav: 0
+      });
+    }
+  }
+  function floatText(x, y, text, color) {
+    floats.push({ x: x, y: y, text: text, color: color || "#ffd166", life: 1.05 });
+  }
+
+  function smash(ob) {
+    var pts = 25 * pointMult();
+    bonus += pts;
+    shake = Math.max(shake, 6);
+    var colors = { rock: "rgba(169,171,194,", cactus: "rgba(46,158,98,", crate: "rgba(224,163,92,",
+                   spikes: "rgba(201,206,222,", barrier: "rgba(240,78,48,", drone: "rgba(255,71,87,",
+                   lava: "rgba(255,122,51,", crystal: "rgba(195,155,255,", candy: "rgba(255,143,171,",
+                   coral: "rgba(255,127,156,", alienplant: "rgba(125,255,176,", meteor: "rgba(255,160,90,",
+                   ufo: "rgba(140,230,255,", fish: "rgba(255,180,90,", pillar: "rgba(200,210,240,",
+                   bird: "rgba(120,180,255,", pine: "rgba(30,120,80," };
+    burst(ob.x + ob.w / 2, ob.y + ob.h / 2, colors[ob.type] || "rgba(255,209,102,", 26);
+    floatText(ob.x + ob.w / 2, ob.y - 14 * unit(), "💥 +" + pts, "#ffb3c2");
+    sfx.smash();
+    ob.dead = true;
+  }
+
+  function applyPowerup(pw) {
+    var u = unit(), labelY = pw.y - 40 * u;
+    chaseGap = Math.min(1, chaseGap + 0.22); // el premio aleja al perseguidor
+    if (pw.kind === "heart") {
+      if (lives < maxLives + 2) {
+        lives++;
+        floatText(pw.x, labelY, "+1 vida ❤️", "#ff9db0");
+      } else {
+        bonus += 150 * pointMult();
+        floatText(pw.x, labelY, "¡Vidas llenas! +" + (150 * pointMult()), "#ff9db0");
+      }
+      burst(pw.x, pw.y, "rgba(255,120,150,", 18);
+      sfx.power();
+    } else if (pw.kind === "energy") {
+      energyT = Math.min(ENERGY_TIME + 3, energyT + ENERGY_TIME);
+      floatText(pw.x, labelY, "⚡ ¡ENERGÍA! Puntos ×2", "#ffd166");
+      burst(pw.x, pw.y, "rgba(255,209,102,", 22);
+      sfx.energy();
+    } else if (pw.kind === "giant") {
+      giantT = Math.min(GIANT_TIME + 4, giantT + GIANT_TIME);
+      giantWarned = false;
+      shake = Math.max(shake, 8);
+      floatText(pw.x, labelY, "⭐ ¡GIGANTE! ¡Rompe todo!", "#ff8fab");
+      burst(pw.x, pw.y, "rgba(255,143,171,", 30);
+      ringFx(player.x + player.w / 2, player.y - player.h * 0.4);
+      sfx.giant();
+    } else { // shield
+      if (!shield) {
+        shield = true;
+        floatText(pw.x, labelY, "¡Escudo! 🛡", "#8ce6ff");
+      } else {
+        bonus += 100 * pointMult();
+        floatText(pw.x, labelY, "Escudo lleno +" + (100 * pointMult()), "#8ce6ff");
+      }
+      burst(pw.x, pw.y, "rgba(120,220,255,", 18);
+      sfx.power();
+    }
+    updateHud();
+  }
+
+  function hit(ob) {
+    if (tutorial) {
+      ob.dead = true; player.invuln = 1.2; shake = Math.max(shake, 5);
+      chaseGap = Math.max(0.45, chaseGap - 0.08);
+      floatText(player.x + player.w / 2, player.y - player.h - 26 * unit(),
+        "¡Ay! No pasa nada, sigue practicando 💪", "#aef2c0");
+      sfx.hit();
+      return;
+    }
+    if (giantT > 0 || goldenT > 0) { smash(ob); return; }
+    var cx = player.x + player.w / 2, cy = player.y - player.h / 2;
+    if (shield) {
+      shield = false;
+      chaseGap = Math.max(0, chaseGap - 0.15);
+      player.invuln = 1.2;
+      burst(cx, cy, "rgba(120,220,255,", 22);
+      floatText(cx, cy - 46 * unit(), "¡Escudo! 🛡", "#8ce6ff");
+      sfx.shieldBreak();
+      ob.dead = true;
+      updateHud();
+      return;
+    }
+    lives--;
+    chaseGap = Math.max(0, chaseGap - 0.30); // al chocar, el perseguidor se acerca
+    player.invuln = 1.5;
+    shake = 13; flash = 0.55;
+    burst(cx, cy, "rgba(255,90,70,", 24);
+    sfx.hit();
+    ob.dead = true;
+    updateHud();
+    if (lives <= 0) gameOver();
+    else floatText(cx, cy - 50 * unit(), "¡Ay! 💥", "#ff8a7a");
+  }
+
+
+  /* El perseguidor te atrapó: pierdes una vida (o el escudo) y se aleja */
+  function catchPlayer() {
+    if (tutorial) { chaseGap = 0.8; return; }
+    var cx = player.x + player.w / 2, cy = player.y - player.h / 2;
+    if (shield) {
+      shield = false;
+      player.invuln = 1.6;
+      chaseGap = 0.75;
+      burst(cx, cy, "rgba(120,220,255,", 24);
+      floatText(cx, cy - 50 * unit(), "¡El escudo te salvó de " + SEASON.chaserName + "! 🛡", "#8ce6ff");
+      sfx.shieldBreak();
+      updateHud();
+      return;
+    }
+    lives--;
+    player.invuln = 1.9;
+    chaseGap = 0.88;
+    shake = 13; flash = 0.55;
+    burst(cx, cy, "rgba(125,255,176,", 26);
+    floatText(cx, cy - 54 * unit(), "¡Te atrapó " + SEASON.chaserName + "! " + SEASON.chaserIcon, "#aef2c0");
+    sfx.hit(); sfx.chase();
+    updateHud();
+    if (lives <= 0) gameOver();
+  }
+  function gameOver() {
+    state = "over";
+    energyT = 0; giantT = 0; goldenT = 0; flightT = 0; flySteer = null;
+    sfx.over();
+    burst(player.x + player.w / 2, player.y - player.h / 2, "rgba(255,170,90,", 34);
+    var s = score();
+    var isRecord = s > best;
+    if (isRecord) best = s;
+    el.overTitle.textContent = level >= 6 ? "¡Carrera legendaria! " + SEASON.charIcon : level >= 3 ? "¡Gran carrera! " + SEASON.charIcon : "¡Ay! Fin de la carrera";
+    el.recordLine.hidden = !isRecord || s === 0;
+    el.finalScore.textContent = s.toLocaleString("es");
+    el.finalDist.textContent = Math.floor(distance) + " m";
+    el.finalCoins.textContent = coinCount;
+    el.finalLevel.textContent = level;
+    el.finalSecrets.textContent = secretsFound;
+    el.bestLine.textContent = "Récord de la sesión: " + best.toLocaleString("es") + " puntos" +
+      (secretsFound > 0 ? " · 🌀 Encontraste " + secretsFound + (secretsFound === 1 ? " ruta secreta" : " rutas secretas") : " · 🌀 Busca un portal brillante para la ruta secreta") +
+      " · 🪙 Banco: " + bankCoins + " monedas para skins";
+    el.reviveBtn.hidden = reviveUsed;
+    el.reviveUsedNote.hidden = !reviveUsed;
+    renderSkinShops();
+    updateRewardButtons();
+    setTimeout(function () {
+      if (state === "over") { el.over.hidden = false; overShownAt = performance.now(); }
+    }, 650);
+  }
+
+  function startGame(startWorld) {
+    ensureAudio();
+    clearPointers();
+    tutorial = false;
+    if (typeof startWorld === "number") lastStartWorld = startWorld;
+    reset(lastStartWorld);
+    // Beneficios ganados viendo videos: se aplican al empezar la partida.
+    if (pendingExtraLives > 0) {
+      lives = Math.min(maxLives + 2, lives + pendingExtraLives);
+      pendingExtraLives = 0;
+    }
+    if (pendingGolden) {
+      pendingGolden = false;
+      goldenT = GOLDEN_TIME; goldenWarned = false;
+      showBanner("👑 ¡" + SEASON.goldenName.toUpperCase() + "!", "Invencible · rompe todo · puntos ×2 · " + GOLDEN_TIME + " s");
+      sfx.giant();
+    }
+    state = "playing";
+    el.menu.hidden = true; el.pause.hidden = true; el.over.hidden = true; el.skins.hidden = true;
+    updateHud();
+    updateRewardButtons();
+    showTouchHint();
+  }
+  function requestRestart() {
+    // Si
